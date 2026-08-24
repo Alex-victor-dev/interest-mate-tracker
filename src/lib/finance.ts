@@ -62,7 +62,7 @@ export const mesRef = (iso: string) => `${iso.slice(0, 7)}-01`;
 export const mesAtual = () => mesRef(hojeISO());
 
 export const nomeMes = (mesIso: string) => {
-  const [y, m] = mesIso.split("-");
+  const [y = "0000", m = "01"] = mesIso.split("-");
   const nomes = [
     "jan",
     "fev",
@@ -84,13 +84,13 @@ const ultimoDiaDoMes = (ano: number, mes: number) => new Date(ano, mes, 0).getDa
 
 /** Data de vencimento do juros de um mês de referência, respeitando meses curtos. */
 export const vencimentoDoMes = (mesIso: string, dia: number) => {
-  const [y, m] = mesIso.split("-").map(Number);
+  const [y = 0, m = 1] = mesIso.split("-").map(Number);
   const diaFinal = Math.min(dia, ultimoDiaDoMes(y, m));
   return `${y}-${String(m).padStart(2, "0")}-${String(diaFinal).padStart(2, "0")}`;
 };
 
 export const somaMeses = (mesIso: string, n: number) => {
-  const [y, m] = mesIso.split("-").map(Number);
+  const [y = 0, m = 1] = mesIso.split("-").map(Number);
   const total = y * 12 + (m - 1) + n;
   const ano = Math.floor(total / 12);
   const mes = (total % 12) + 1;
