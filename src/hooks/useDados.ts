@@ -1,0 +1,59 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+
+import { listarClientes, listarCobrancas, listarEmprestimos, sincronizarCobrancas } from "@/lib/db";
+
+export function useClientes(ativo = true) {
+  return useQuery({
+    queryKey: ["clientes"],
+    queryFn: listarClientes,
+    enabled: ativo,
+  });
+}
+
+export function useEmprestimos(ativo = true) {
+  return useQuery({
+    queryKey: ["emprestimos"],
+    queryFn: listarEmprestimos,
+    enabled: ativo,
+  });
+}
+
+export function useCobrancas(ativo = true) {
+  return useQuery({
+    queryKey: ["cobrancas"],
+    queryFn: listarCobrancas,
+    enabled: ativo,
+  });
+}
+
+/**
+ * Gera as cobranças mensais que faltam e atualiza atrasos assim que os
+ * dados chegam. Roda uma vez por carregamento de sessão.
+ */
+export function useSincronizacao(ativo: boolean) {
+  const queryClient = useQueryClient();
+  const emprestimos = useEmprestimos(ativo);
+  const cobrancas = useCobrancas(ativo);
+  const jaRodou = useRef(false);
+
+  useEffect(() => {
+    if (!ativo || jaRodou.current) return;
+    if (!emprestimos.data || !cobrancas.data) return;
+    jaRodou.current = true;
+    sincronizarCobrancas(emprestimos.data, cobrancas.data)
+      .then((mudou) => {
+        if (mudou) queryClient.invalidateQueries({ queryKey: ["cobrancas"] });
+      })
+      .catch((erro) => console.error("Falha ao gerar cobranças:", erro));
+  }, [ativo, emprestimos.data, cobrancas.data, queryClient]);
+}
+
+export function useInvalidarTudo() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: ["clientes"] });
+    queryClient.invalidateQueries({ queryKey: ["emprestimos"] });
+    queryClient.invalidateQueries({ queryKey: ["cobrancas"] });
+  };
+}
