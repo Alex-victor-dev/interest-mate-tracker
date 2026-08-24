@@ -14,7 +14,174 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      clientes: {
+        Row: {
+          created_at: string
+          id: string
+          nome: string
+          observacoes: string | null
+          telefone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nome: string
+          observacoes?: string | null
+          telefone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nome?: string
+          observacoes?: string | null
+          telefone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      cobrancas_juros: {
+        Row: {
+          created_at: string
+          data_pagamento: string | null
+          data_vencimento: string
+          emprestimo_id: string
+          id: string
+          mes_referencia: string
+          status: string
+          updated_at: string
+          user_id: string
+          valor_pago: number | null
+          valor_previsto: number
+        }
+        Insert: {
+          created_at?: string
+          data_pagamento?: string | null
+          data_vencimento: string
+          emprestimo_id: string
+          id?: string
+          mes_referencia: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          valor_pago?: number | null
+          valor_previsto: number
+        }
+        Update: {
+          created_at?: string
+          data_pagamento?: string | null
+          data_vencimento?: string
+          emprestimo_id?: string
+          id?: string
+          mes_referencia?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          valor_pago?: number | null
+          valor_previsto?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobrancas_juros_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emprestimos: {
+        Row: {
+          cliente_id: string
+          created_at: string
+          data_emprestimo: string
+          data_quitacao: string | null
+          dia_vencimento: number
+          id: string
+          observacoes: string | null
+          status: string
+          taxa_juros_mensal: number
+          updated_at: string
+          user_id: string
+          valor_principal: number
+        }
+        Insert: {
+          cliente_id: string
+          created_at?: string
+          data_emprestimo: string
+          data_quitacao?: string | null
+          dia_vencimento?: number
+          id?: string
+          observacoes?: string | null
+          status?: string
+          taxa_juros_mensal: number
+          updated_at?: string
+          user_id: string
+          valor_principal: number
+        }
+        Update: {
+          cliente_id?: string
+          created_at?: string
+          data_emprestimo?: string
+          data_quitacao?: string | null
+          dia_vencimento?: number
+          id?: string
+          observacoes?: string | null
+          status?: string
+          taxa_juros_mensal?: number
+          updated_at?: string
+          user_id?: string
+          valor_principal?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emprestimos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quitacoes: {
+        Row: {
+          created_at: string
+          data_quitacao: string
+          emprestimo_id: string
+          id: string
+          user_id: string
+          valor_principal_pago: number
+        }
+        Insert: {
+          created_at?: string
+          data_quitacao: string
+          emprestimo_id: string
+          id?: string
+          user_id: string
+          valor_principal_pago: number
+        }
+        Update: {
+          created_at?: string
+          data_quitacao?: string
+          emprestimo_id?: string
+          id?: string
+          user_id?: string
+          valor_principal_pago?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quitacoes_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
