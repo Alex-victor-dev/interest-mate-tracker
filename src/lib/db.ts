@@ -1,0 +1,258 @@
+import { supabase } from "@/integrations/supabase/client";
+
+import {
+  hojeISO,
+  jurosMensal,
+  mesAtual,
+  mesRef,
+  mesesDevidos,
+  vencimentoDoMes,
+  type Cliente,
+  type Cobranca,
+  type Emprestimo,
+} from "./finance";
+
+const userId = async () => {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("Sessão expirada");
+  return data.user.id;
+};
+
+export const listarClientes = async (): Promise<Cliente[]> => {
+  const { data, error } = await supabase
+    .from("clientes")
+    .select("id, nome, telefone, observacoes")
+    .order("nome");
+  if (error) throw error;
+  return data as Cliente[];
+};
+
+export const salvarCliente = async (input: {
+  id?: string;
+  nome: string;
+  telefone: string;
+  observacoes: string;
+}) => {
+  if (input.id) {
+    const { error } = await supabase
+      .from("clientes")
+      .update({
+        nome: input.nome,
+        telefone: input.telefone || null,
+        observacoes: input.observacoes || null,
+      })
+      .eq("id", input.id);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase.from("clientes").insert({
+    user_id: await userId(),
+    nome: input.nome,
+    telefone: input.telefone || null,
+    observacoes: input.observacoes || null,
+  });
+  if (error) throw error;
+};
+
+export const excluirCliente = async (id: string) => {
+  const { error } = await supabase.from("clientes").delete().eq("id", id);
+  if (error) throw error;
+};
+
+export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
+  const { data, error } = await supabase
+    .from("emprestimos")
+    .select(
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes",
+    )
+    .order("data_emprestimo", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((e) => ({
+    ...e,
+    valor_principal: Number(e.valor_principal),
+    taxa_juros_mensal: Number(e.taxa_juros_mensal),
+  })) as Emprestimo[];
+};
+
+export const criarEmprestimo = async (input: {
+  cliente_id: string;
+  valor_principal: number;
+  taxa_juros_mensal: number;
+  data_emprestimo: string;
+  dia_vencimento: number;
+  observacoes: string;
+}) => {
+  const { error } = await supabase.from("emprestimos").insert({
+    user_id: await userId(),
+    cliente_id: input.cliente_id,
+    valor_principal: input.valor_principal,
+    taxa_juros_mensal: input.taxa_juros_mensal,
+    data_emprestimo: input.data_emprestimo,
+    dia_vencimento: input.dia_vencimento,
+    observacoes: input.observacoes || null,
+  });
+  if (error) throw error;
+};
+
+export const excluirEmprestimo = async (id: string) => {
+  const { error } = await supabase.from("emprestimos").delete().eq("id", id);
+  if (error) throw error;
+};
+
+export const listarCobrancas = async (): Promise<Cobranca[]> => {
+  const { data, error } = await supabase
+    .from("cobrancas_juros")
+    .select(
+      "id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status",
+    )
+    .order("data_vencimento");
+  if (error) throw error;
+  return (data ?? []).map((c) => ({
+    ...c,
+    valor_previsto: Number(c.valor_previsto),
+    valor_pago: c.valor_pago === null ? null : Number(c.valor_pago),
+  })) as Cobranca[];
+};
+
+/**
+ * Gera as cobranças de juros que faltam para os empréstimos ativos
+ * (uma por mês, valor = principal x taxa) e atualiza o status das
+ * cobranças vencidas para "atrasado".
+ */
+export const sincronizarCobrancas = async (
+  emprestimos: Emprestimo[],
+  cobrancas: Cobranca[],
+) => {
+  const uid = await userId();
+  const existentes = new Set(cobrancas.map((c) => `${c.emprestimo_id}|${c.mes_referencia}`));
+  const novas = emprestimos
+    .filter((e) => e.status === "ativo")
+    .flatMap((e) =>
+      mesesDevidos(e, mesAtual())
+        .filter((mes) => !existentes.has(`${e.id}|${mes}`))
+        .map((mes) => ({
+          user_id: uid,
+          emprestimo_id: e.id,
+          mes_referencia: mes,
+          valor_previsto: jurosMensal(e),
+          data_vencimento: vencimentoDoMes(mes, e.dia_vencimento),
+          status: "pendente",
+        })),
+    );
+
+  let mudou = false;
+  if (novas.length) {
+    const { error } = await supabase
+      .from("cobrancas_juros")
+      .upsert(novas, { onConflict: "emprestimo_id,mes_referencia", ignoreDuplicates: true });
+    if (error) throw error;
+    mudou = true;
+  }
+
+  const atrasadas = cobrancas
+    .filter((c) => !c.data_pagamento && c.status !== "atrasado" && c.data_vencimento < hojeISO())
+    .map((c) => c.id);
+  if (atrasadas.length) {
+    const { error } = await supabase
+      .from("cobrancas_juros")
+      .update({ status: "atrasado" })
+      .in("id", atrasadas);
+    if (error) throw error;
+    mudou = true;
+  }
+
+  return mudou;
+};
+
+export const registrarPagamento = async (input: {
+  cobranca_id: string;
+  valor_pago: number;
+  data_pagamento: string;
+}) => {
+  const { error } = await supabase
+    .from("cobrancas_juros")
+    .update({
+      valor_pago: input.valor_pago,
+      data_pagamento: input.data_pagamento,
+      status: "pago",
+    })
+    .eq("id", input.cobranca_id);
+  if (error) throw error;
+};
+
+export const desfazerPagamento = async (cobranca_id: string, vencimento: string) => {
+  const { error } = await supabase
+    .from("cobrancas_juros")
+    .update({
+      valor_pago: null,
+      data_pagamento: null,
+      status: vencimento < hojeISO() ? "atrasado" : "pendente",
+    })
+    .eq("id", cobranca_id);
+  if (error) throw error;
+};
+
+/**
+ * Quita o empréstimo: encerra o contrato, registra a baixa do principal e
+ * marca a cobrança de juros do mês da quitação como paga pelo valor cheio
+ * (não existe pró-rata).
+ */
+export const quitarEmprestimo = async (input: {
+  emprestimo: Emprestimo;
+  data_quitacao: string;
+  valor_principal_pago: number;
+}) => {
+  const uid = await userId();
+  const { emprestimo, data_quitacao } = input;
+  const mes = mesRef(data_quitacao);
+  const juros = jurosMensal(emprestimo);
+
+  const { error: erroQuitacao } = await supabase.from("quitacoes").insert({
+    user_id: uid,
+    emprestimo_id: emprestimo.id,
+    data_quitacao,
+    valor_principal_pago: input.valor_principal_pago,
+  });
+  if (erroQuitacao) throw erroQuitacao;
+
+  const { error: erroCobranca } = await supabase.from("cobrancas_juros").upsert(
+    {
+      user_id: uid,
+      emprestimo_id: emprestimo.id,
+      mes_referencia: mes,
+      valor_previsto: juros,
+      data_vencimento: vencimentoDoMes(mes, emprestimo.dia_vencimento),
+      valor_pago: juros,
+      data_pagamento: data_quitacao,
+      status: "pago",
+    },
+    { onConflict: "emprestimo_id,mes_referencia" },
+  );
+  if (erroCobranca) throw erroCobranca;
+
+  const { error: erroEmprestimo } = await supabase
+    .from("emprestimos")
+    .update({ status: "quitado", data_quitacao })
+    .eq("id", emprestimo.id);
+  if (erroEmprestimo) throw erroEmprestimo;
+
+  // Nenhuma cobrança posterior ao mês da quitação deve existir.
+  const { error: erroFuturas } = await supabase
+    .from("cobrancas_juros")
+    .delete()
+    .eq("emprestimo_id", emprestimo.id)
+    .gt("mes_referencia", mes);
+  if (erroFuturas) throw erroFuturas;
+};
+
+export const listarQuitacoes = async () => {
+  const { data, error } = await supabase
+    .from("quitacoes")
+    .select("id, emprestimo_id, data_quitacao, valor_principal_pago")
+    .order("data_quitacao", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((q) => ({
+    ...q,
+    valor_principal_pago: Number(q.valor_principal_pago),
+  }));
+};

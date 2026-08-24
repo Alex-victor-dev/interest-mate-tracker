@@ -1,0 +1,132 @@
+export type Cliente = {
+  id: string;
+  nome: string;
+  telefone: string | null;
+  observacoes: string | null;
+};
+
+export type Emprestimo = {
+  id: string;
+  cliente_id: string;
+  valor_principal: number;
+  taxa_juros_mensal: number;
+  data_emprestimo: string;
+  dia_vencimento: number;
+  status: "ativo" | "quitado";
+  data_quitacao: string | null;
+  observacoes: string | null;
+};
+
+export type Cobranca = {
+  id: string;
+  emprestimo_id: string;
+  mes_referencia: string;
+  valor_previsto: number;
+  data_vencimento: string;
+  valor_pago: number | null;
+  data_pagamento: string | null;
+  status: "pendente" | "pago" | "atrasado";
+};
+
+export const brl = (valor: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor || 0);
+
+export const brlCompact = (valor: number) =>
+  new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+  }).format(valor || 0);
+
+/** "2026-08-24" -> "24/08" */
+export const diaMes = (iso: string) => {
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
+};
+
+export const dataBR = (iso: string) => {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+};
+
+export const hojeISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+};
+
+/** Primeiro dia do mês de uma data ISO. */
+export const mesRef = (iso: string) => `${iso.slice(0, 7)}-01`;
+
+export const mesAtual = () => mesRef(hojeISO());
+
+export const nomeMes = (mesIso: string) => {
+  const [y = "0000", m = "01"] = mesIso.split("-");
+  const nomes = [
+    "jan",
+    "fev",
+    "mar",
+    "abr",
+    "mai",
+    "jun",
+    "jul",
+    "ago",
+    "set",
+    "out",
+    "nov",
+    "dez",
+  ];
+  return `${nomes[Number(m) - 1]}/${y.slice(2)}`;
+};
+
+const ultimoDiaDoMes = (ano: number, mes: number) => new Date(ano, mes, 0).getDate();
+
+/** Data de vencimento do juros de um mês de referência, respeitando meses curtos. */
+export const vencimentoDoMes = (mesIso: string, dia: number) => {
+  const [y = 0, m = 1] = mesIso.split("-").map(Number);
+  const diaFinal = Math.min(dia, ultimoDiaDoMes(y, m));
+  return `${y}-${String(m).padStart(2, "0")}-${String(diaFinal).padStart(2, "0")}`;
+};
+
+export const somaMeses = (mesIso: string, n: number) => {
+  const [y = 0, m = 1] = mesIso.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  const ano = Math.floor(total / 12);
+  const mes = (total % 12) + 1;
+  return `${ano}-${String(mes).padStart(2, "0")}-01`;
+};
+
+export const jurosMensal = (e: Pick<Emprestimo, "valor_principal" | "taxa_juros_mensal">) =>
+  Math.round(Number(e.valor_principal) * (Number(e.taxa_juros_mensal) / 100) * 100) / 100;
+
+/** Primeiro mês de referência com cobrança de juros. */
+export const primeiroMes = (e: Pick<Emprestimo, "data_emprestimo" | "dia_vencimento">) => {
+  const base = mesRef(e.data_emprestimo);
+  const diaEmprestimo = Number(e.data_emprestimo.slice(8, 10));
+  return e.dia_vencimento >= diaEmprestimo ? base : somaMeses(base, 1);
+};
+
+/** Status derivado da cobrança com base na data atual. */
+export const statusCobranca = (c: Cobranca, hoje = hojeISO()): Cobranca["status"] => {
+  if (c.data_pagamento || (c.valor_pago ?? 0) > 0) return "pago";
+  return c.data_vencimento < hoje ? "atrasado" : "pendente";
+};
+
+export const rotuloStatus: Record<Cobranca["status"], string> = {
+  pendente: "Pendente",
+  pago: "Pago",
+  atrasado: "Atrasado",
+};
+
+/** Meses de referência que um empréstimo ativo já deveria ter cobrado. */
+export const mesesDevidos = (e: Emprestimo, ate = mesAtual()) => {
+  const meses: string[] = [];
+  let m = primeiroMes(e);
+  const limite = e.status === "quitado" && e.data_quitacao ? mesRef(e.data_quitacao) : ate;
+  while (m <= limite) {
+    meses.push(m);
+    m = somaMeses(m, 1);
+  }
+  return meses;
+};
