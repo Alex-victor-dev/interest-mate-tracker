@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { FileUp } from "lucide-react";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
@@ -38,6 +39,12 @@ function Painel() {
 
   return (
     <AppShell titulo="Painel" subtitulo="Visão geral dos empréstimos">
+      <Link
+        to="/importar"
+        className="flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
+      >
+        <FileUp className="size-4" /> Importar promissória (PDF)
+      </Link>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {kpis.map((k) => (
           <div key={k.rotulo} className="rounded-xl border border-border bg-card p-4">
