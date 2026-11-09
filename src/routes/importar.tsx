@@ -5,7 +5,26 @@ import { useState } from "react";
 import { AppShell, Carregando } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
 import { extrairDados, type DadosExtraidos } from "@/lib/extrairDados";
-import { clientesExemplo } from "@/lib/exemplos";
+import { buscarClientePorCpf, salvarDocumento } from "@/lib/salvarDocumento";
+import { toast } from "sonner";
+import { useEffect } from "react";
+
+function ClienteExistente({ cpf }: { cpf: string }) {
+  const [nome, setNome] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    buscarClientePorCpf(cpf).then((c) => vivo && setNome(c?.nome ?? null));
+    return () => {
+      vivo = false;
+    };
+  }, [cpf]);
+  if (nome === undefined) return null;
+  return (
+    <p className={`mt-3 rounded-lg px-3 py-2 text-[11px] ${nome ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+      {nome ? `Cliente já cadastrado: ${nome} — o empréstimo será vinculado a ele.` : "Cliente novo — será cadastrado ao salvar."}
+    </p>
+  );
+}
 
 export const Route = createFileRoute("/importar")({
   head: () => ({
@@ -24,7 +43,8 @@ export const Route = createFileRoute("/importar")({
 type Item = {
   id: string;
   arquivo: File;
-  estado: "lendo" | "pronto" | "erro";
+  estado: "lendo" | "pronto" | "erro" | "salvo";
+  salvando?: boolean;
   msg?: string;
   ocr?: boolean;
   dados: DadosExtraidos;
@@ -70,6 +90,18 @@ function ImportarPage() {
     }
   };
 
+  const salvar = async (it: Item) => {
+    atualizar(it.id, { salvando: true });
+    try {
+      const { clienteNome } = await salvarDocumento(it.dados, it.arquivo);
+      atualizar(it.id, { estado: "salvo", msg: clienteNome, salvando: false });
+      toast.success(`Empréstimo salvo para ${clienteNome}`);
+    } catch (e) {
+      atualizar(it.id, { salvando: false });
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
+    }
+  };
+
   return (
     <AppShell titulo="Importar documentos" subtitulo="Promissórias e reconhecimentos de dívida (PDF)">
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-card p-8 text-center">
@@ -90,9 +122,6 @@ function ImportarPage() {
 
       {itens.map((it) => {
         const cpfNum = it.dados.cpf.replace(/\D/g, "");
-        const existente = cpfNum.length === 11
-          ? clientesExemplo.find((c) => c.cpf.replace(/\D/g, "") === cpfNum)
-          : undefined;
         const faltando = CAMPOS.filter((c) => !it.dados[c.k]).length;
         return (
           <div key={it.id} className="rounded-xl border border-border bg-card p-4">
@@ -136,14 +165,20 @@ function ImportarPage() {
                     </label>
                   ))}
                 </div>
-                {cpfNum.length === 11 && (
-                  <p className={`mt-3 rounded-lg px-3 py-2 text-[11px] ${existente ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
-                    {existente ? `Cliente já cadastrado: ${existente.nome}` : "Cliente novo — será cadastrado ao salvar."}
+                {cpfNum.length === 11 && <ClienteExistente cpf={cpfNum} />}
+                {it.estado === "salvo" ? (
+                  <p className="mt-3 rounded-lg bg-success/10 px-3 py-2 text-center text-xs font-medium text-success">
+                    Salvo para {it.msg}
                   </p>
+                ) : (
+                  <button
+                    disabled={it.salvando}
+                    onClick={() => salvar(it)}
+                    className="mt-3 w-full rounded-lg bg-primary py-2 text-xs font-medium text-primary-foreground disabled:opacity-60"
+                  >
+                    {it.salvando ? "Salvando…" : "Salvar empréstimo e documento"}
+                  </button>
                 )}
-                <button disabled className="mt-3 w-full rounded-lg bg-primary py-2 text-xs font-medium text-primary-foreground opacity-60">
-                  Salvar (próxima etapa)
-                </button>
               </>
             )}
           </div>
