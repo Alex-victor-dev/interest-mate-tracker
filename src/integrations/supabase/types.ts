@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       clientes: {
         Row: {
+          cpf: string | null
           created_at: string
           id: string
           nome: string
@@ -25,6 +26,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          cpf?: string | null
           created_at?: string
           id?: string
           nome: string
@@ -34,6 +36,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          cpf?: string | null
           created_at?: string
           id?: string
           nome?: string
@@ -94,12 +97,58 @@ export type Database = {
           },
         ]
       }
+      documentos: {
+        Row: {
+          caminho: string
+          cliente_id: string
+          created_at: string
+          emprestimo_id: string | null
+          id: string
+          nome_arquivo: string
+          user_id: string
+        }
+        Insert: {
+          caminho: string
+          cliente_id: string
+          created_at?: string
+          emprestimo_id?: string | null
+          id?: string
+          nome_arquivo: string
+          user_id: string
+        }
+        Update: {
+          caminho?: string
+          cliente_id?: string
+          created_at?: string
+          emprestimo_id?: string | null
+          id?: string
+          nome_arquivo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documentos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documentos_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       emprestimos: {
         Row: {
           cliente_id: string
           created_at: string
           data_emprestimo: string
           data_quitacao: string | null
+          data_vencimento: string | null
           dia_vencimento: number
           id: string
           observacoes: string | null
@@ -114,6 +163,7 @@ export type Database = {
           created_at?: string
           data_emprestimo: string
           data_quitacao?: string | null
+          data_vencimento?: string | null
           dia_vencimento?: number
           id?: string
           observacoes?: string | null
@@ -128,6 +178,7 @@ export type Database = {
           created_at?: string
           data_emprestimo?: string
           data_quitacao?: string | null
+          data_vencimento?: string | null
           dia_vencimento?: number
           id?: string
           observacoes?: string | null
