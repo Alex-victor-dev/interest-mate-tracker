@@ -1,6 +1,7 @@
 # Roadmap
 - [x] Apagar dados antigos
-- [x] Telas visuais: Dashboard, Clientes, Importar PDFs, Empréstimos (dados de exemplo)
-- [ ] Banco: CPF, documentos, pagamentos; armazenamento privado de PDFs
-- [ ] Leitura de PDF (pdf.js) + OCR gratuito quando necessário
-- [ ] Tela de conferência salvando no banco
+- [x] Telas visuais (dados de exemplo)
+- [x] Leitura de PDF (pdf.js) + OCR gratuito
+- [x] Salvar conferência: cliente por CPF, empréstimo, PDF privado vinculado
+- [ ] Trocar Painel, Clientes e Empréstimos dos exemplos para os dados reais
+- [ ] Abrir documentos do cliente; registrar pagamentos
