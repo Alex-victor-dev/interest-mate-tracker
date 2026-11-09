@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as EmprestimosRouteImport } from './routes/emprestimos'
+import { Route as ImportarRouteImport } from './routes/importar'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const EmprestimosRoute = EmprestimosRouteImport.update({
   path: '/emprestimos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImportarRoute = ImportarRouteImport.update({
+  id: '/importar',
+  path: '/importar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/emprestimos': typeof EmprestimosRoute
+  '/importar': typeof ImportarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/emprestimos': typeof EmprestimosRoute
+  '/importar': typeof ImportarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/emprestimos': typeof EmprestimosRoute
+  '/importar': typeof ImportarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/clientes' | '/emprestimos'
+  fullPaths: '/' | '/auth' | '/clientes' | '/emprestimos' | '/importar'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/clientes' | '/emprestimos'
-  id: '__root__' | '/' | '/auth' | '/clientes' | '/emprestimos'
+  to: '/' | '/auth' | '/clientes' | '/emprestimos' | '/importar'
+  id: '__root__' | '/' | '/auth' | '/clientes' | '/emprestimos' | '/importar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ClientesRoute: typeof ClientesRoute
   EmprestimosRoute: typeof EmprestimosRoute
+  ImportarRoute: typeof ImportarRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmprestimosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/importar': {
+      id: '/importar'
+      path: '/importar'
+      fullPath: '/importar'
+      preLoaderRoute: typeof ImportarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ClientesRoute: ClientesRoute,
   EmprestimosRoute: EmprestimosRoute,
+  ImportarRoute: ImportarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
