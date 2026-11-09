@@ -9,13 +9,13 @@ import { useAuth } from "@/hooks/useAuth";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Entrar — CrediFlux" },
+      { title: "Entrar — Meu Controle de Empréstimos" },
       {
         name: "description",
         content:
-          "Acesse o CrediFlux para controlar empréstimos pessoais, juros mensais e quitações.",
+          "Acesse o Meu Controle de Empréstimos para controlar empréstimos pessoais, juros mensais e quitações.",
       },
-      { property: "og:title", content: "Entrar — CrediFlux" },
+      { property: "og:title", content: "Entrar — Meu Controle de Empréstimos" },
       {
         property: "og:description",
         content: "Acesse seu painel de controle de empréstimos e juros mensais.",
@@ -73,7 +73,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 font-sans">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold tracking-tight">CrediFlux</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Meu Controle de Empréstimos</h1>
           <p className="text-xs text-muted-foreground">Gestão de Empréstimos</p>
         </div>
 
