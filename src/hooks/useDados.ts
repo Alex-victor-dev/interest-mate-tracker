@@ -43,17 +43,20 @@ export function useSincronizacao(ativo: boolean) {
   const queryClient = useQueryClient();
   const emprestimos = useEmprestimos(ativo);
   const cobrancas = useCobrancas(ativo);
-  const jaRodou = useRef(false);
+  const rodando = useRef(false);
 
   useEffect(() => {
-    if (!ativo || jaRodou.current) return;
+    if (!ativo || rodando.current) return;
     if (!emprestimos.data || !cobrancas.data) return;
-    jaRodou.current = true;
+    rodando.current = true;
     sincronizarCobrancas(emprestimos.data, cobrancas.data)
       .then((mudou) => {
         if (mudou) queryClient.invalidateQueries({ queryKey: ["cobrancas"] });
       })
-      .catch((erro) => console.error("Falha ao gerar cobranças:", erro));
+      .catch((erro) => console.error("Falha ao gerar cobranças:", erro))
+      .finally(() => {
+        rodando.current = false;
+      });
   }, [ativo, emprestimos.data, cobrancas.data, queryClient]);
 }
 

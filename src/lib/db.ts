@@ -125,10 +125,16 @@ export const sincronizarCobrancas = async (
 ) => {
   const uid = await userId();
   const existentes = new Set(cobrancas.map((c) => `${c.emprestimo_id}|${c.mes_referencia}`));
+  const porEmprestimo = new Map<string, Cobranca[]>();
+  for (const c of cobrancas) {
+    const lista = porEmprestimo.get(c.emprestimo_id) ?? [];
+    lista.push(c);
+    porEmprestimo.set(c.emprestimo_id, lista);
+  }
   const novas = emprestimos
     .filter((e) => e.status === "ativo")
     .flatMap((e) =>
-      mesesDevidos(e, mesAtual())
+      mesesDevidos(e, mesLimiteCobranca(e, porEmprestimo.get(e.id) ?? []))
         .filter((mes) => !existentes.has(`${e.id}|${mes}`))
         .map((mes) => ({
           user_id: uid,
