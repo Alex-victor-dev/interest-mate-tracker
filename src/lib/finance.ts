@@ -1,6 +1,7 @@
 export type Cliente = {
   id: string;
   nome: string;
+  cpf: string | null;
   telefone: string | null;
   observacoes: string | null;
 };

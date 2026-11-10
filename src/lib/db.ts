@@ -21,7 +21,7 @@ const userId = async () => {
 export const listarClientes = async (): Promise<Cliente[]> => {
   const { data, error } = await supabase
     .from("clientes")
-    .select("id, nome, telefone, observacoes")
+    .select("id, nome, cpf, telefone, observacoes")
     .order("nome");
   if (error) throw error;
   return data as Cliente[];
@@ -243,6 +243,30 @@ export const quitarEmprestimo = async (input: {
     .eq("emprestimo_id", emprestimo.id)
     .gt("mes_referencia", mes);
   if (erroFuturas) throw erroFuturas;
+};
+
+export type Documento = {
+  id: string;
+  cliente_id: string;
+  emprestimo_id: string;
+  nome_arquivo: string;
+  caminho: string;
+};
+
+export const listarDocumentos = async (): Promise<Documento[]> => {
+  const { data, error } = await supabase
+    .from("documentos")
+    .select("id, cliente_id, emprestimo_id, nome_arquivo, caminho")
+    .order("nome_arquivo");
+  if (error) throw error;
+  return (data ?? []) as Documento[];
+};
+
+/** Link temporário (1h) para abrir o PDF guardado no armazenamento privado. */
+export const urlDocumento = async (caminho: string) => {
+  const { data, error } = await supabase.storage.from("documentos").createSignedUrl(caminho, 3600);
+  if (error) throw error;
+  return data.signedUrl;
 };
 
 export const listarQuitacoes = async () => {

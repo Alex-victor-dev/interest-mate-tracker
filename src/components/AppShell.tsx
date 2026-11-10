@@ -3,7 +3,7 @@ import { FileUp, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import type { SituacaoEmp } from "@/lib/exemplos";
+import { rotuloStatus, type Cobranca } from "@/lib/finance";
 
 export function AppShell({
   titulo,
@@ -41,12 +41,7 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 p-4">
-        <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-warning">
-          Modo demonstração: os valores exibidos são <b>exemplos</b>, não empréstimos reais.
-        </div>
-        {children}
-      </main>
+      <main className="mx-auto max-w-4xl space-y-6 p-4">{children}</main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-20 flex h-16 items-center justify-around border-t border-border bg-card px-2">
         <NavItem to="/" rotulo="Painel" icone={<LayoutDashboard className="size-5" />} />
@@ -80,16 +75,15 @@ function NavItem({
   );
 }
 
-export function StatusBadge({ status }: { status: SituacaoEmp }) {
+export function StatusBadge({ status }: { status: Cobranca["status"] }) {
   const estilos = {
     pago: "bg-success/10 text-success",
-    vencido: "bg-destructive/10 text-destructive",
+    atrasado: "bg-destructive/10 text-destructive",
     pendente: "bg-warning/10 text-warning",
   } as const;
-  const rotulos = { pago: "Pago", vencido: "Vencido", pendente: "Pendente" } as const;
   return (
     <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${estilos[status]}`}>
-      {rotulos[status]}
+      {rotuloStatus[status]}
     </span>
   );
 }
