@@ -105,7 +105,8 @@ export const jurosMensal = (e: Pick<Emprestimo, "valor_principal" | "taxa_juros_
 export const primeiroMes = (e: Pick<Emprestimo, "data_emprestimo" | "dia_vencimento">) => {
   const base = mesRef(e.data_emprestimo);
   const diaEmprestimo = Number(e.data_emprestimo.slice(8, 10));
-  return e.dia_vencimento >= diaEmprestimo ? base : somaMeses(base, 1);
+  // O primeiro juros vence no mês seguinte quando o dia de vencimento já chegou (ou é o próprio dia do empréstimo).
+  return e.dia_vencimento > diaEmprestimo ? base : somaMeses(base, 1);
 };
 
 /** Status derivado da cobrança com base na data atual. */
