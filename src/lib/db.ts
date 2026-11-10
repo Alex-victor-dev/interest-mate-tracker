@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   hojeISO,
   jurosMensal,
-  mesAtual,
+  mesLimiteCobranca,
   mesRef,
   mesesDevidos,
   vencimentoDoMes,
