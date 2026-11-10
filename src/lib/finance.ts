@@ -121,6 +121,24 @@ export const rotuloStatus: Record<Cobranca["status"], string> = {
   atrasado: "Atrasado",
 };
 
+/**
+ * Mês até o qual um empréstimo ativo deve ter cobrança: o mês do próximo
+ * vencimento. Se a cobrança desse mês já foi paga (pagamento antecipado),
+ * avança para o vencimento seguinte, para que exista sempre uma cobrança em aberto.
+ */
+export const mesLimiteCobranca = (
+  e: Pick<Emprestimo, "dia_vencimento">,
+  cobrancasDoEmprestimo: Cobranca[] = [],
+  hoje = hojeISO(),
+) => {
+  const mes = mesRef(hoje);
+  let limite = vencimentoDoMes(mes, e.dia_vencimento) < hoje ? somaMeses(mes, 1) : mes;
+  const paga = (m: string) =>
+    cobrancasDoEmprestimo.some((c) => c.mes_referencia === m && !!c.data_pagamento);
+  for (let i = 0; i < 12 && paga(limite); i++) limite = somaMeses(limite, 1);
+  return limite;
+};
+
 /** Meses de referência que um empréstimo ativo já deveria ter cobrado. */
 export const mesesDevidos = (e: Emprestimo, ate = mesAtual()) => {
   const meses: string[] = [];

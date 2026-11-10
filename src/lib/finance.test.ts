@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  mesLimiteCobranca,
+  mesesDevidos,
+  primeiroMes,
+  vencimentoDoMes,
+  type Cobranca,
+  type Emprestimo,
+} from "./finance";
+
+const emprestimo = (p: Partial<Emprestimo> = {}): Emprestimo => ({
+  id: "e1",
+  cliente_id: "c1",
+  valor_principal: 1000,
+  taxa_juros_mensal: 30,
+  data_emprestimo: "2026-11-09",
+  dia_vencimento: 9,
+  status: "ativo",
+  data_quitacao: null,
+  observacoes: null,
+  ...p,
+});
+
+const cobranca = (p: Partial<Cobranca> = {}): Cobranca => ({
+  id: "c1",
+  emprestimo_id: "e1",
+  mes_referencia: "2026-12-01",
+  valor_previsto: 300,
+  data_vencimento: "2026-12-09",
+  valor_pago: null,
+  data_pagamento: null,
+  status: "pendente",
+  ...p,
+});
+
+describe("cobranças mensais de juros", () => {
+  it("primeiro juros vence no dia 9 do mês seguinte quando o empréstimo é feito no dia 9", () => {
+    const e = emprestimo({ data_emprestimo: "2026-11-09", dia_vencimento: 9 });
+    expect(primeiroMes(e)).toBe("2026-12-01");
+    expect(vencimentoDoMes("2026-12-01", 9)).toBe("2026-12-09");
+  });
+
+  it("cria a cobrança do próximo vencimento antes de ele chegar", () => {
+    const e = emprestimo({ data_emprestimo: "2026-11-09", dia_vencimento: 9 });
+    const limite = mesLimiteCobranca(e, [], "2026-11-10");
+    expect(limite).toBe("2026-12-01");
+    expect(mesesDevidos(e, limite)).toEqual(["2026-12-01"]);
+  });
+
+  it("registra a cobrança do mês quando o vencimento ainda vai chegar", () => {
+    const e = emprestimo({ data_emprestimo: "2026-11-09", dia_vencimento: 20 });
+    const limite = mesLimiteCobranca(e, [], "2026-11-10");
+    expect(limite).toBe("2026-11-01");
+    expect(mesesDevidos(e, limite)).toEqual(["2026-11-01"]);
+  });
+
+  it("ao pagar o juros do mês, já deixa a cobrança do mês seguinte em aberto", () => {
+    const e = emprestimo({ data_emprestimo: "2026-11-09", dia_vencimento: 9 });
+    const pagas = [
+      cobranca({ mes_referencia: "2026-12-01", data_pagamento: "2026-11-10", status: "pago" }),
+    ];
+    const limite = mesLimiteCobranca(e, pagas, "2026-11-10");
+    expect(limite).toBe("2027-01-01");
+    expect(mesesDevidos(e, limite)).toEqual(["2026-12-01", "2027-01-01"]);
+  });
+
+  it("empréstimo quitado não gera cobrança depois da quitação", () => {
+    const e = emprestimo({
+      data_emprestimo: "2026-08-24",
+      dia_vencimento: 9,
+      status: "quitado",
+      data_quitacao: "2026-10-15",
+    });
+    expect(mesesDevidos(e, mesLimiteCobranca(e, [], "2026-11-10"))).toEqual([
+      "2026-09-01",
+      "2026-10-01",
+    ]);
+  });
+});
