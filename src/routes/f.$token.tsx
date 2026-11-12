@@ -248,7 +248,7 @@ function PaginaCliente() {
             className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
             {ocupado === "gerar" ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
-            GERAR MINHA PROMISSÓRIA
+            <span>GERAR MINHA PROMISSÓRIA</span>
           </button>
           {d.pdfUrl && (
             <a href={d.pdfUrl} target="_blank" rel="noreferrer" className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold">
