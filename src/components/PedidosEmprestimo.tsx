@@ -26,7 +26,10 @@ export function PedidosEmprestimo({ userId }: { userId: string }) {
 
   const marcar = async (id: string, status: "atendida" | "recusada") => {
     const { error } = await supabase.from("solicitacoes").update({ status }).eq("id", id);
-    if (error) return toast.error("Não foi possível salvar.");
+    if (error) {
+      toast.error("Não foi possível salvar.");
+      return;
+    }
     qc.invalidateQueries({ queryKey: ["solicitacoes"] });
   };
 

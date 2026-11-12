@@ -8,4 +8,4 @@
 - [x] Formalização Digital (GOV.BR): proposta, link, página do cliente, PDF, assinaturas, efetivação
 
 - [x] Lembretes manuais diários (hoje, 2 dias antes, atrasados todo dia) pelo WhatsApp do credor
-- [ ] Página pública para cliente solicitar empréstimo (valor) e credor receber a solicitação no app
+- [x] Página pública para cliente solicitar empréstimo (valor) e credor receber a solicitação no app
