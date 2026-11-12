@@ -391,6 +391,39 @@ export type Database = {
           },
         ]
       }
+      solicitacoes: {
+        Row: {
+          created_at: string
+          id: string
+          ip: string | null
+          nome: string
+          status: string
+          telefone: string
+          user_id: string
+          valor: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ip?: string | null
+          nome: string
+          status?: string
+          telefone: string
+          user_id: string
+          valor: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ip?: string | null
+          nome?: string
+          status?: string
+          telefone?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
