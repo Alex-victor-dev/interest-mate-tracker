@@ -136,7 +136,9 @@ export const gerarPromissoria = createServerFn({ method: "POST" })
     const erro = validarCliente(cliente);
     if (erro) throw new Error(erro);
     const credor = f.credor as DadosCredor;
-    const bytes = await gerarPdfPromissoria({
+    let bytes: Uint8Array;
+    try {
+      bytes = await gerarPdfPromissoria({
       id: f.id,
       valor: Number(f.valor_principal),
       taxa: Number(f.taxa_juros_mensal),
@@ -150,9 +152,16 @@ export const gerarPromissoria = createServerFn({ method: "POST" })
       credor,
       cliente,
     });
+    } catch (e) {
+      console.error("gerarPromissoria: falha no PDF", e);
+      throw new Error("Não foi possível montar a promissória. Confira se os dados não têm emojis ou símbolos e tente de novo.");
+    }
     const caminho = `${f.user_id}/formalizacoes/${f.id}/promissoria-${Date.now()}.pdf`;
     const { error } = await db.storage.from(BUCKET).upload(caminho, bytes, { contentType: "application/pdf" });
-    if (error) throw new Error("Falha ao gerar o documento.");
+    if (error) {
+      console.error("gerarPromissoria: falha no upload", error);
+      throw new Error("Falha ao salvar a promissória. Tente de novo em instantes.");
+    }
     await db.from("formalizacoes").update({ pdf_gerado: caminho, status: "AGUARDANDO_ASSINATURA_CLIENTE" }).eq("id", f.id);
     await evento(db, f, "PDF_GERADO", "Promissória gerada com os dados do cliente");
     const { data: u } = await db.storage.from(BUCKET).createSignedUrl(caminho, 3600);

@@ -42,6 +42,17 @@ export type DadosPdf = {
   cliente: DadosCliente;
 };
 
+/** Deixa o texto compatível com a fonte padrão do PDF (remove emojis e símbolos que ela não desenha). */
+export function textoPdf(t: string) {
+  return String(t ?? "")
+    .replace(/[\u00a0\u202f\u2007\t\r\n]/g, " ")
+    .replace(/[\u2018\u2019\u201a]/g, "'")
+    .replace(/[\u201c\u201d\u201e]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\u2026/g, "...")
+    .replace(/[^\x20-\x7e\u00a1-\u00ff·•€]/g, "");
+}
+
 export async function gerarPdfPromissoria(d: DadosPdf) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Nota Promissória ${d.id.slice(0, 8).toUpperCase()}`);
@@ -58,7 +69,7 @@ export async function gerarPdfPromissoria(d: DadosPdf) {
   };
   const texto = (t: string, o: { tam?: number; bold?: boolean; cor?: ReturnType<typeof rgb>; centro?: boolean; esp?: number } = {}) => {
     const tam = o.tam ?? 10, f = o.bold ? negrito : fonte;
-    const palavras = t.split(/\s+/);
+    const palavras = textoPdf(t).split(/\s+/);
     let linha = "";
     const linhas: string[] = [];
     for (const p of palavras) {
@@ -137,8 +148,8 @@ export async function gerarPdfPromissoria(d: DadosPdf) {
   page.drawText("Emitente (devedor)", { x: M, y, size: 9, font: negrito });
   page.drawText("Beneficiário (credor)", { x: M + L - col, y, size: 9, font: negrito });
   y -= 12;
-  page.drawText(cl.nome.slice(0, 40), { x: M, y, size: 9, font: fonte });
-  page.drawText(cr.nome.slice(0, 40), { x: M + L - col, y, size: 9, font: fonte });
+  page.drawText(textoPdf(cl.nome).slice(0, 40), { x: M, y, size: 9, font: fonte });
+  page.drawText(textoPdf(cr.nome).slice(0, 40), { x: M + L - col, y, size: 9, font: fonte });
   y -= 12;
   page.drawText("Assinatura eletrônica GOV.BR", { x: M, y, size: 8, font: fonte, color: cinza });
   page.drawText("Assinatura eletrônica GOV.BR", { x: M + L - col, y, size: 8, font: fonte, color: cinza });
