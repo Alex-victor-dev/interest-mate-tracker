@@ -1,5 +1,9 @@
 // Leitura de PDF no navegador: texto via pdf.js; OCR gratuito (tesseract.js) só se não houver texto.
-export async function lerPdf(arquivo: File, aoProgredir?: (msg: string) => void): Promise<{ texto: string; ocr: boolean }> {
+export async function lerPdf(
+  arquivo: File,
+  aoProgredir?: (msg: string) => void,
+  opc: { forcarOcr?: boolean; escala?: number; paginas?: number } = {},
+): Promise<{ texto: string; ocr: boolean }> {
   const pdfjs = await import("pdfjs-dist");
   const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
@@ -11,15 +15,15 @@ export async function lerPdf(arquivo: File, aoProgredir?: (msg: string) => void)
     const conteudo = await pag.getTextContent();
     texto += conteudo.items.map((it) => ("str" in it ? it.str : "")).join(" ") + "\n";
   }
-  if (texto.replace(/\s/g, "").length > 40) return { texto, ocr: false };
+  if (!opc.forcarOcr && texto.replace(/\s/g, "").length > 40) return { texto, ocr: false };
 
   aoProgredir?.("Documento escaneado — lendo imagem (OCR)…");
   const { createWorker } = await import("tesseract.js");
   const ocr = await createWorker("por");
   texto = "";
-  for (let i = 1; i <= Math.min(doc.numPages, 5); i++) {
+  for (let i = 1; i <= Math.min(doc.numPages, opc.paginas ?? 5); i++) {
     const pag = await doc.getPage(i);
-    const vp = pag.getViewport({ scale: 2 });
+    const vp = pag.getViewport({ scale: opc.escala ?? 2 });
     const canvas = document.createElement("canvas");
     canvas.width = vp.width;
     canvas.height = vp.height;
