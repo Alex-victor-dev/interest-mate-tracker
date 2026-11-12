@@ -99,34 +99,43 @@ export type Database = {
       }
       credor_perfil: {
         Row: {
+          chave_pix: string | null
           cidade: string | null
           cpf: string
+          dia_vencimento_padrao: number | null
           email: string | null
           endereco: string | null
           nome: string
           rg: string | null
+          taxa_padrao: number | null
           telefone: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          chave_pix?: string | null
           cidade?: string | null
           cpf: string
+          dia_vencimento_padrao?: number | null
           email?: string | null
           endereco?: string | null
           nome: string
           rg?: string | null
+          taxa_padrao?: number | null
           telefone?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          chave_pix?: string | null
           cidade?: string | null
           cpf?: string
+          dia_vencimento_padrao?: number | null
           email?: string | null
           endereco?: string | null
           nome?: string
           rg?: string | null
+          taxa_padrao?: number | null
           telefone?: string | null
           updated_at?: string
           user_id?: string
