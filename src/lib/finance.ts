@@ -16,6 +16,8 @@ export type Emprestimo = {
   status: "ativo" | "quitado";
   data_quitacao: string | null;
   observacoes: string | null;
+  /** Valor fixo em R$ somado por dia de atraso (0 = sem juros diário). */
+  juros_diario?: number;
 };
 
 export type Cobranca = {
@@ -150,3 +152,14 @@ export const mesesDevidos = (e: Emprestimo, ate = mesAtual()) => {
   }
   return meses;
 };
+
+/** Dias corridos de atraso de uma cobrança não paga (0 se em dia ou paga). */
+export const diasDeAtraso = (c: Cobranca, hoje = hojeISO()) => {
+  if (statusCobranca(c, hoje) !== "atrasado") return 0;
+  const ms = Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${c.data_vencimento}T00:00:00Z`);
+  return Math.max(0, Math.round(ms / 86400000));
+};
+
+/** Valor a cobrar hoje: juros do mês + valor diário fixo × dias de atraso. */
+export const valorComAtraso = (c: Cobranca, jurosDiario = 0, hoje = hojeISO()) =>
+  Math.round((c.valor_previsto + diasDeAtraso(c, hoje) * (Number(jurosDiario) || 0)) * 100) / 100;

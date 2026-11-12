@@ -3,20 +3,22 @@ import { toast } from "sonner";
 
 import { Modal } from "@/components/Modal";
 import { registrarPagamento } from "@/lib/db";
-import { brl, hojeISO, type Cobranca } from "@/lib/finance";
+import { brl, diasDeAtraso, hojeISO, valorComAtraso, type Cobranca } from "@/lib/finance";
 
 export function PagamentoDialog({
   cobranca,
   nomeCliente,
   onFechar,
   onSalvo,
+  jurosDiario = 0,
 }: {
+  jurosDiario?: number;
   cobranca: Cobranca;
   nomeCliente: string;
   onFechar: () => void;
   onSalvo: () => void;
 }) {
-  const [valor, setValor] = useState(String(cobranca.valor_previsto).replace(".", ","));
+  const [valor, setValor] = useState(String(valorComAtraso(cobranca, jurosDiario)).replace(".", ","));
   const [data, setData] = useState(hojeISO());
   const [salvando, setSalvando] = useState(false);
 
@@ -41,6 +43,11 @@ export function PagamentoDialog({
     <Modal titulo={`Pagamento de juros — ${nomeCliente}`} onFechar={onFechar}>
       <p className="text-xs text-muted-foreground">
         Previsto: <b>{brl(cobranca.valor_previsto)}</b>
+        {jurosDiario > 0 && diasDeAtraso(cobranca) > 0 && (
+          <>
+            {" "}+ {diasDeAtraso(cobranca)} dia(s) × {brl(jurosDiario)} = <b>{brl(valorComAtraso(cobranca, jurosDiario))}</b>
+          </>
+        )}
       </p>
       <label className="block">
         <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Valor pago (R$)</span>

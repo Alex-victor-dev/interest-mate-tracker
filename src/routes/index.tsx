@@ -9,7 +9,7 @@ import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { RelatorioMes } from "@/components/RelatorioMes";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, usePerfilCredor, useSincronizacao } from "@/hooks/useDados";
-import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, type Cobranca } from "@/lib/finance";
+import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, valorComAtraso, type Cobranca } from "@/lib/finance";
 import { diasParaLembrete, linkLembrete, mensagemLembrete, telefoneWhatsApp } from "@/lib/lembretes";
 import { chavePixValida, gerarPix } from "@/lib/pix";
 
@@ -75,6 +75,8 @@ function Painel() {
   // Lembretes: atrasadas (todo dia até pagar), vencendo hoje ou daqui a dois dias.
   const chavePix =
     perfil.data?.chave_pix && chavePixValida(perfil.data.chave_pix) ? perfil.data.chave_pix : null;
+  const totalDe = (c: Cobranca) =>
+    valorComAtraso(c, emps.find((e) => e.id === c.emprestimo_id)?.juros_diario ?? 0);
   const pixDe = (c: Cobranca) => {
     if (!chavePix) return null;
     try {
@@ -82,7 +84,7 @@ function Painel() {
         chave: chavePix,
         nome: perfil.data?.nome ?? "",
         cidade: perfil.data?.cidade ?? "",
-        valor: c.valor_previsto,
+        valor: totalDe(c),
         txid: c.id,
       });
     } catch {
@@ -102,7 +104,7 @@ function Painel() {
       nome: cli?.nome ?? "",
       dias,
       vencimento: c.data_vencimento,
-      juros: c.valor_previsto,
+      juros: totalDe(c),
       principal: emp.valor_principal,
       pix,
     });
@@ -154,7 +156,7 @@ function Painel() {
                 <p className="text-[11px] text-muted-foreground">
                   {l.dias < 0 ? (
                     <span className="font-semibold text-destructive">Atrasado há {-l.dias} dia{l.dias < -1 ? "s" : ""}</span>
-                  ) : l.dias === 0 ? "Vence hoje" : `Vence em 2 dias (${dataBR(l.c.data_vencimento)})`} · {brl(l.c.valor_previsto)}
+                  ) : l.dias === 0 ? "Vence hoje" : `Vence em 2 dias (${dataBR(l.c.data_vencimento)})`} · {brl(totalDe(l.c))}
                 </p>
               </div>
               {l.link ? (
@@ -245,6 +247,7 @@ function Painel() {
       {pagando && (
         <PagamentoDialog
           cobranca={pagando.cobranca}
+          jurosDiario={emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
           nomeCliente={pagando.nome}
           onFechar={() => setPagando(null)}
           onSalvo={() => {

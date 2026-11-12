@@ -29,6 +29,13 @@
       "when": 1794513314144,
       "tag": "0003_pix_e_padroes_credor",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794513650835,
+      "tag": "0004_juros_diario_atraso",
+      "breakpoints": true
     }
   ]
 }

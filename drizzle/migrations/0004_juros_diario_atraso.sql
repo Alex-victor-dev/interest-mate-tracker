@@ -1,0 +1,1 @@
+ALTER TABLE public.emprestimos ADD COLUMN juros_diario numeric(12,2) NOT NULL DEFAULT 0 CHECK (juros_diario >= 0);

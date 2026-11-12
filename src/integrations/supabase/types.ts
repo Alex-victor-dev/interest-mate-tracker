@@ -196,6 +196,7 @@ export type Database = {
           data_vencimento: string | null
           dia_vencimento: number
           id: string
+          juros_diario: number
           observacoes: string | null
           status: string
           taxa_juros_mensal: number
@@ -211,6 +212,7 @@ export type Database = {
           data_vencimento?: string | null
           dia_vencimento?: number
           id?: string
+          juros_diario?: number
           observacoes?: string | null
           status?: string
           taxa_juros_mensal: number
@@ -226,6 +228,7 @@ export type Database = {
           data_vencimento?: string | null
           dia_vencimento?: number
           id?: string
+          juros_diario?: number
           observacoes?: string | null
           status?: string
           taxa_juros_mensal?: number
