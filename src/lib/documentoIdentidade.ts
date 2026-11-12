@@ -42,7 +42,7 @@ export function extrairDocumento(bruto: string): DadosDocumento {
     nome,
     cpf,
     cpfValido: cpf ? cpfValido(cpf) : undefined,
-    rg,
+    rg: rgCnh ?? rg,
     nascimento,
   };
 }
