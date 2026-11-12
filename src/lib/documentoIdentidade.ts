@@ -3,11 +3,11 @@ import { cpfValido, formatarCpf, soDig } from "./formalizacao";
 
 export type DadosDocumento = {
   pareceDocumento: boolean;
-  nome?: string;
-  cpf?: string;
-  cpfValido?: boolean;
-  rg?: string;
-  nascimento?: string; // aaaa-mm-dd
+  nome?: string | undefined;
+  cpf?: string | undefined;
+  cpfValido?: boolean | undefined;
+  rg?: string | undefined;
+  nascimento?: string | undefined;
 };
 
 const PALAVRAS = /(REP[ÚU]BLICA|FEDERATIVA|IDENTIDADE|REGISTRO GERAL|CARTEIRA|HABILITA[ÇC][ÃA]O|DETRAN|FILIA[ÇC][ÃA]O|NATURALIDADE|SECRETARIA|SEGURAN[ÇC]A|EXPEDI[ÇC][ÃA]O|NASCIMENTO|CPF)/gi;
