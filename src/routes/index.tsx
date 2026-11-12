@@ -141,7 +141,7 @@ function Painel() {
       <section>
         <h2 className="text-sm font-semibold">Lembretes de hoje</h2>
         <p className="mb-2 text-[11px] text-muted-foreground">
-          Toque em Avisar no celular do seu WhatsApp Business: a mensagem abre pronta para o cliente.
+          Toque em Avisar no celular do seu WhatsApp Business: a mensagem abre pronta com o Pix copia e cola.
         </p>
         <div className="divide-y divide-border rounded-xl border border-border bg-card">
           {lembretes.length === 0 && (
@@ -158,14 +158,28 @@ function Painel() {
                 </p>
               </div>
               {l.link ? (
-                <a
-                  href={l.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground"
-                >
-                  <MessageCircle className="size-3.5" /> Avisar
-                </a>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <a
+                    href={l.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground"
+                  >
+                    <MessageCircle className="size-3.5" /> Avisar
+                  </a>
+                  {l.pix && (
+                    <button
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(l.pix ?? "")
+                          .then(() => toast.success("Pix copiado."))
+                      }
+                      className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10px] font-semibold"
+                    >
+                      <Copy className="size-3" /> Copiar Pix
+                    </button>
+                  )}
+                </div>
               ) : (
                 <span className="text-[11px] text-destructive">Sem celular válido</span>
               )}
@@ -221,6 +235,12 @@ function Painel() {
           ))}
         </div>
       </section>
+
+      <RelatorioMes
+        clientes={clientes.data ?? []}
+        emprestimos={emps}
+        cobrancas={cobs}
+      />
 
       {pagando && (
         <PagamentoDialog
