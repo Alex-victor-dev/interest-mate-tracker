@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FileUp, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FileSignature, FileUp, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,12 @@ export function AppShell({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const revisar = useQuery({
+    queryKey: ["formalizacoes-aviso"],
+    refetchInterval: 60000,
+    queryFn: async () =>
+      (await supabase.from("formalizacoes").select("id", { count: "exact", head: true }).eq("status", "AGUARDANDO_REVISAO_ADMINISTRADOR")).count ?? 0,
+  });
   const sair = async () => {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
@@ -48,6 +55,7 @@ export function AppShell({
         <NavItem to="/clientes" rotulo="Clientes" icone={<Users className="size-5" />} />
         <NavItem to="/importar" rotulo="Importar" icone={<FileUp className="size-5" />} />
         <NavItem to="/emprestimos" rotulo="Empréstimos" icone={<Wallet className="size-5" />} />
+        <NavItem to="/formalizacao" rotulo="Formalização" aviso={revisar.data ?? 0} icone={<FileSignature className="size-5" />} />
       </nav>
     </div>
   );
@@ -57,10 +65,12 @@ function NavItem({
   to,
   rotulo,
   icone,
+  aviso = 0,
 }: {
-  to: "/" | "/clientes" | "/emprestimos" | "/importar";
+  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao";
   rotulo: string;
   icone: ReactNode;
+  aviso?: number;
 }) {
   return (
     <Link
@@ -69,7 +79,12 @@ function NavItem({
       className="flex flex-col items-center gap-1 text-muted-foreground"
       activeProps={{ className: "flex flex-col items-center gap-1 text-primary" }}
     >
-      {icone}
+      <span className="relative">
+        {icone}
+        {aviso > 0 && (
+          <span className="absolute -right-2 -top-1 grid size-4 place-items-center rounded-full bg-destructive text-[9px] font-bold text-destructive-foreground">{aviso}</span>
+        )}
+      </span>
       <span className="text-[10px] font-semibold">{rotulo}</span>
     </Link>
   );

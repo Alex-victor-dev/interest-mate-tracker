@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { cpfValido, statusEfetivo, validarCliente, valorPorExtenso } from "./formalizacao";
+
+describe("formalização", () => {
+  it("valida CPF pelos dígitos verificadores", () => {
+    expect(cpfValido("529.982.247-25")).toBe(true);
+    expect(cpfValido("529.982.247-24")).toBe(false);
+    expect(cpfValido("111.111.111-11")).toBe(false);
+  });
+  it("escreve valores por extenso", () => {
+    expect(valorPorExtenso(1000)).toBe("mil reais");
+    expect(valorPorExtenso(1500.5)).toBe("mil e quinhentos reais e cinquenta centavos");
+    expect(valorPorExtenso(2345)).toBe("dois mil trezentos e quarenta e cinco reais");
+    expect(valorPorExtenso(1)).toBe("um real");
+  });
+  it("link expira só nas etapas do cliente", () => {
+    const passado = "2020-01-01T00:00:00Z";
+    expect(statusEfetivo("AGUARDANDO_PREENCHIMENTO", passado)).toBe("EXPIRADO");
+    expect(statusEfetivo("AGUARDANDO_REVISAO_ADMINISTRADOR", passado)).toBe("AGUARDANDO_REVISAO_ADMINISTRADOR");
+  });
+  it("exige campos obrigatórios do cliente", () => {
+    expect(validarCliente({ nome: "Fulano" })).toBe("Informe o nome completo.");
+    expect(
+      validarCliente({ nome: "Fulano de Tal", cpf: "52998224725", rg: "123", nascimento: "1990-01-01", telefone: "71999998888", email: "a@b.com", endereco: "Rua X, 1", cep: "40000-000" }),
+    ).toBeNull();
+  });
+});

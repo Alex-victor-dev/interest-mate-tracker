@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Formalização digital: public client link pages call token-validated server functions in `src/lib/formalizacao.functions.ts` (admin client only after token hash check); proposal terms are immutable via DB trigger and loans are created only through the idempotent `efetivar_formalizacao` SQL function. Why: unauthenticated clients must never write tables directly or alter terms.

@@ -8,6 +8,13 @@
       "when": 1794267323778,
       "tag": "0000_documentos_cpf",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794502991799,
+      "tag": "0001_formalizacao_digital",
+      "breakpoints": true
     }
   ]
 }

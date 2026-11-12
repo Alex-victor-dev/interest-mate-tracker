@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as EmprestimosRouteImport } from './routes/emprestimos'
+import { Route as FormalizacaoRouteImport } from './routes/formalizacao'
 import { Route as ImportarRouteImport } from './routes/importar'
+import { Route as FTokenRouteImport } from './routes/f.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,9 +37,19 @@ const EmprestimosRoute = EmprestimosRouteImport.update({
   path: '/emprestimos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FormalizacaoRoute = FormalizacaoRouteImport.update({
+  id: '/formalizacao',
+  path: '/formalizacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImportarRoute = ImportarRouteImport.update({
   id: '/importar',
   path: '/importar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FTokenRoute = FTokenRouteImport.update({
+  id: '/f/$token',
+  path: '/f/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -46,14 +58,18 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/emprestimos': typeof EmprestimosRoute
+  '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/f/$token': typeof FTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/emprestimos': typeof EmprestimosRoute
+  '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/f/$token': typeof FTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,14 +77,38 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/emprestimos': typeof EmprestimosRoute
+  '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/f/$token': typeof FTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/clientes' | '/emprestimos' | '/importar'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/clientes'
+    | '/emprestimos'
+    | '/formalizacao'
+    | '/importar'
+    | '/f/$token'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/clientes' | '/emprestimos' | '/importar'
-  id: '__root__' | '/' | '/auth' | '/clientes' | '/emprestimos' | '/importar'
+  to:
+    | '/'
+    | '/auth'
+    | '/clientes'
+    | '/emprestimos'
+    | '/formalizacao'
+    | '/importar'
+    | '/f/$token'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/clientes'
+    | '/emprestimos'
+    | '/formalizacao'
+    | '/importar'
+    | '/f/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,7 +116,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ClientesRoute: typeof ClientesRoute
   EmprestimosRoute: typeof EmprestimosRoute
+  FormalizacaoRoute: typeof FormalizacaoRoute
   ImportarRoute: typeof ImportarRoute
+  FTokenRoute: typeof FTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -109,11 +151,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmprestimosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/formalizacao': {
+      id: '/formalizacao'
+      path: '/formalizacao'
+      fullPath: '/formalizacao'
+      preLoaderRoute: typeof FormalizacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/importar': {
       id: '/importar'
       path: '/importar'
       fullPath: '/importar'
       preLoaderRoute: typeof ImportarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/f/$token': {
+      id: '/f/$token'
+      path: '/f/$token'
+      fullPath: '/f/$token'
+      preLoaderRoute: typeof FTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -124,7 +180,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ClientesRoute: ClientesRoute,
   EmprestimosRoute: EmprestimosRoute,
+  FormalizacaoRoute: FormalizacaoRoute,
   ImportarRoute: ImportarRoute,
+  FTokenRoute: FTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

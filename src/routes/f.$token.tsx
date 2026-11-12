@@ -1,0 +1,289 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, ExternalLink, FileText, Loader2, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { cpfValido, telefoneValido, validarCliente, type DadosCliente } from "@/lib/formalizacao";
+import {
+  enviarAnexo,
+  enviarAssinadoCliente,
+  gerarPromissoria,
+  obterFormalizacaoPublica,
+  salvarProgresso,
+} from "@/lib/formalizacao.functions";
+import { brl, dataBR } from "@/lib/finance";
+
+export const Route = createFileRoute("/f/$token")({
+  head: () => ({
+    meta: [
+      { title: "Formalização do empréstimo — Meu Controle de Empréstimos" },
+      { name: "description", content: "Preencha seus dados e assine sua promissória pelo GOV.BR." },
+      { property: "og:title", content: "Formalização do empréstimo" },
+      { property: "og:description", content: "Preencha seus dados e assine sua promissória pelo GOV.BR." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
+  component: PaginaCliente,
+});
+
+type Dados = Awaited<ReturnType<typeof obterFormalizacaoPublica>>;
+const vazio: DadosCliente = { nome: "", cpf: "", rg: "", nascimento: "", telefone: "", email: "", endereco: "", cep: "" };
+const CAMPOS: { k: keyof DadosCliente; rotulo: string; tipo?: string; modo?: "numeric" | "tel" | "email" }[] = [
+  { k: "nome", rotulo: "Nome completo" },
+  { k: "cpf", rotulo: "CPF", modo: "numeric" },
+  { k: "rg", rotulo: "RG" },
+  { k: "nascimento", rotulo: "Data de nascimento", tipo: "date" },
+  { k: "telefone", rotulo: "Telefone com DDD", modo: "tel" },
+  { k: "email", rotulo: "E-mail", modo: "email" },
+  { k: "endereco", rotulo: "Endereço completo (rua, nº, bairro, cidade/UF)" },
+  { k: "cep", rotulo: "CEP", modo: "numeric" },
+];
+
+function Cartao({ children }: { children: React.ReactNode }) {
+  return <section className="rounded-xl border border-border bg-card p-4">{children}</section>;
+}
+
+function PaginaCliente() {
+  const { token } = Route.useParams();
+  const obter = useServerFn(obterFormalizacaoPublica);
+  const salvar = useServerFn(salvarProgresso);
+  const gerar = useServerFn(gerarPromissoria);
+  const anexar = useServerFn(enviarAnexo);
+  const enviarAssinado = useServerFn(enviarAssinadoCliente);
+
+  const [d, setD] = useState<Dados | null>(null);
+  const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [cliente, setCliente] = useState<DadosCliente>(vazio);
+  const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [aceite, setAceite] = useState(false);
+  const [salvoEm, setSalvoEm] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const carregar = () =>
+    obter({ data: { token } })
+      .then((r) => {
+        setD(r);
+        setCliente({ ...vazio, ...r.cliente });
+      })
+      .catch((e: Error) => setErroCarga(e.message));
+  useEffect(() => {
+    carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const editar = (k: keyof DadosCliente, v: string) => {
+    const novo = { ...cliente, [k]: v };
+    setCliente(novo);
+    if (d?.pdfUrl) setD({ ...d, pdfUrl: null, status: "AGUARDANDO_PREENCHIMENTO" });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      salvar({ data: { token, cliente: novo } })
+        .then(() => setSalvoEm(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })))
+        .catch(() => setSalvoEm(null));
+    }, 800);
+  };
+
+  const acao = async (nome: string, fn: () => Promise<void>) => {
+    setOcupado(nome);
+    setMsg(null);
+    try {
+      await fn();
+    } catch (e) {
+      setMsg({ tipo: "erro", texto: (e as Error).message });
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  if (erroCarga)
+    return (
+      <Tela titulo="Link indisponível" texto={erroCarga} />
+    );
+  if (!d)
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  if (d.status === "EXPIRADO") return <Tela titulo="Link expirado" texto="O prazo deste link terminou. Peça um novo link ao credor." />;
+  if (d.status === "CANCELADO") return <Tela titulo="Formalização cancelada" texto="Esta proposta foi cancelada pelo credor." />;
+  if (d.status === "REJEITADO") return <Tela titulo="Formalização não aprovada" texto="O credor não aprovou esta formalização. Entre em contato com ele." />;
+  if (!["LINK_GERADO", "AGUARDANDO_PREENCHIMENTO", "AGUARDANDO_ASSINATURA_CLIENTE"].includes(d.status))
+    return (
+      <Tela
+        ok
+        titulo="Assinatura recebida!"
+        texto="Sua promissória assinada foi enviada. Agora o credor vai conferir e assinar. Você não precisa fazer mais nada."
+      />
+    );
+
+  const erroForm = validarCliente(cliente);
+  const campoInvalido = (k: keyof DadosCliente) =>
+    !!cliente[k] && ((k === "cpf" && !cpfValido(cliente.cpf)) || (k === "telefone" && !telefoneValido(cliente.telefone)));
+
+  return (
+    <div className="min-h-screen bg-background pb-16 font-sans text-foreground">
+      <header className="border-b border-border bg-card px-4 py-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Formalização de empréstimo</p>
+        <h1 className="text-lg font-bold tracking-tight">Proposta de {d.credor.nome}</h1>
+        <p className="text-xs text-muted-foreground">Link válido até {new Date(d.expiraEm).toLocaleDateString("pt-BR")}</p>
+      </header>
+      <main className="mx-auto max-w-lg space-y-4 p-4">
+        <Cartao>
+          <h2 className="mb-3 text-sm font-bold">Condições (definidas pelo credor)</h2>
+          <dl className="grid grid-cols-2 gap-3 text-xs">
+            <Info r="Valor emprestado" v={brl(d.valor)} />
+            <Info r="Juros" v={`${d.taxa.toLocaleString("pt-BR")}% ao mês`} />
+            <Info r="Juros por mês" v={brl((d.valor * d.taxa) / 100)} />
+            <Info r="Pagamento dos juros" v={`Todo dia ${d.diaVencimento}`} />
+            <Info r="Data do empréstimo" v={dataBR(d.dataInicio)} />
+            <Info r="Vencimento do principal" v={dataBR(d.dataVencimento)} />
+          </dl>
+          {d.condicoes && <p className="mt-3 text-xs text-muted-foreground">{d.condicoes}</p>}
+          <p className="mt-3 rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">
+            Seus dados serão usados apenas para gerar a nota promissória deste empréstimo e ficam guardados com acesso restrito ao credor.
+          </p>
+        </Cartao>
+
+        <Cartao>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold">1. Seus dados</h2>
+            {salvoEm && <span className="text-[10px] text-muted-foreground">Salvo às {salvoEm}</span>}
+          </div>
+          <div className="space-y-3">
+            {CAMPOS.map((c) => (
+              <label key={c.k} className="block">
+                <span className="text-[11px] font-semibold text-muted-foreground">{c.rotulo}</span>
+                <input
+                  type={c.tipo ?? "text"}
+                  inputMode={c.modo}
+                  value={cliente[c.k]}
+                  onChange={(e) => editar(c.k, e.target.value)}
+                  className={`mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm ${campoInvalido(c.k) ? "border-destructive" : "border-border"}`}
+                />
+              </label>
+            ))}
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+              <Upload className="size-4" />
+              {ocupado === "anexo" ? "Enviando…" : `Anexar foto do documento (RG/CNH)${d.anexos ? ` · ${d.anexos} enviado(s)` : " — opcional"}`}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const arq = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!arq) return;
+                  acao("anexo", async () => {
+                    const fd = new FormData();
+                    fd.append("token", token);
+                    fd.append("arquivo", arq);
+                    const r = await anexar({ data: fd });
+                    setD({ ...d, anexos: r.total });
+                    setMsg({ tipo: "ok", texto: "Documento anexado." });
+                  });
+                }}
+              />
+            </label>
+          </div>
+        </Cartao>
+
+        <Cartao>
+          <h2 className="mb-2 text-sm font-bold">2. Gerar e conferir a promissória</h2>
+          {erroForm && <p className="mb-2 text-[11px] text-muted-foreground">Falta: {erroForm}</p>}
+          <button
+            disabled={!!erroForm || !!ocupado}
+            onClick={() =>
+              acao("gerar", async () => {
+                await salvar({ data: { token, cliente } });
+                const r = await gerar({ data: { token } });
+                setD({ ...d, pdfUrl: r.pdfUrl, status: "AGUARDANDO_ASSINATURA_CLIENTE" });
+              })
+            }
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {ocupado === "gerar" ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
+            GERAR MINHA PROMISSÓRIA
+          </button>
+          {d.pdfUrl && (
+            <a href={d.pdfUrl} target="_blank" rel="noreferrer" className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold">
+              Ver / baixar o PDF completo <ExternalLink className="size-4" />
+            </a>
+          )}
+        </Cartao>
+
+        {d.pdfUrl && (
+          <Cartao>
+            <h2 className="mb-2 text-sm font-bold">3. Assinar pelo GOV.BR</h2>
+            <ol className="mb-3 list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
+              <li>Baixe o PDF acima e confira tudo.</li>
+              <li>
+                Abra o{" "}
+                <a className="font-semibold text-primary underline" href="https://assinador.iti.br" target="_blank" rel="noreferrer">
+                  Assinador GOV.BR
+                </a>{" "}
+                e entre com sua conta gov.br (nível prata ou ouro).
+              </li>
+              <li>Envie o PDF, posicione a assinatura no campo "Emitente (devedor)" e assine.</li>
+              <li>Baixe o arquivo assinado e envie abaixo.</li>
+            </ol>
+            <label className="mb-3 flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-0.5" />
+              Li a promissória, confirmo que meus dados estão corretos e aceito as condições.
+            </label>
+            <label className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-success text-sm font-semibold text-success-foreground ${!aceite || ocupado ? "pointer-events-none opacity-50" : ""}`}>
+              {ocupado === "assinado" ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+              Enviar PDF assinado
+              <input
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const arq = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!arq) return;
+                  acao("assinado", async () => {
+                    const fd = new FormData();
+                    fd.append("token", token);
+                    fd.append("arquivo", arq);
+                    fd.append("aceite", "sim");
+                    await enviarAssinado({ data: fd });
+                    await carregar();
+                  });
+                }}
+              />
+            </label>
+          </Cartao>
+        )}
+
+        {msg && (
+          <p className={`rounded-lg p-3 text-xs ${msg.tipo === "erro" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>{msg.texto}</p>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Info({ r, v }: { r: string; v: string }) {
+  return (
+    <div>
+      <dt className="text-[10px] uppercase text-muted-foreground">{r}</dt>
+      <dd className="text-sm font-semibold">{v}</dd>
+    </div>
+  );
+}
+
+function Tela({ titulo, texto, ok }: { titulo: string; texto: string; ok?: boolean }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6 font-sans">
+      <div className="max-w-sm rounded-xl border border-border bg-card p-6 text-center">
+        {ok && <CheckCircle2 className="mx-auto mb-3 size-10 text-success" />}
+        <h1 className="text-base font-bold">{titulo}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{texto}</p>
+      </div>
+    </div>
+  );
+}
