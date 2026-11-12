@@ -63,7 +63,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;
@@ -71,7 +71,13 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
     ...e,
     valor_principal: Number(e.valor_principal),
     taxa_juros_mensal: Number(e.taxa_juros_mensal),
+    juros_diario: Number(e.juros_diario ?? 0),
   })) as Emprestimo[];
+};
+
+export const atualizarJurosDiario = async (id: string, valor: number) => {
+  const { error } = await supabase.from("emprestimos").update({ juros_diario: valor }).eq("id", id);
+  if (error) throw error;
 };
 
 export const criarEmprestimo = async (input: {
