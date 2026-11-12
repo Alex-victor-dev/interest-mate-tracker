@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, ExternalLink, FileText, Loader2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { cpfValido, telefoneValido, validarCliente, type DadosCliente } from "@/lib/formalizacao";
+import { divergencias, lerDocumento, type DadosDocumento } from "@/lib/documentoIdentidade";
+import { cpfValido, rgValido, telefoneValido, validarCliente, type DadosCliente } from "@/lib/formalizacao";
 import {
   enviarAnexo,
   enviarAssinadoCliente,
@@ -60,6 +61,8 @@ function PaginaCliente() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aceite, setAceite] = useState(false);
   const [salvoEm, setSalvoEm] = useState<string | null>(null);
+  const [doc, setDoc] = useState<DadosDocumento | null>(null);
+  const [lendo, setLendo] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const carregar = () =>
@@ -122,7 +125,19 @@ function PaginaCliente() {
 
   const erroForm = validarCliente(cliente);
   const campoInvalido = (k: keyof DadosCliente) =>
-    !!cliente[k] && ((k === "cpf" && !cpfValido(cliente.cpf)) || (k === "telefone" && !telefoneValido(cliente.telefone)));
+    !!cliente[k] && ((k === "cpf" && !cpfValido(cliente.cpf)) || (k === "telefone" && !telefoneValido(cliente.telefone)) || (k === "rg" && !rgValido(cliente.rg)));
+  const avisosDoc = doc?.pareceDocumento ? divergencias(doc, cliente) : [];
+  const usarDoc = () => {
+    if (!doc) return;
+    const novo = { ...cliente };
+    if (doc.nome) novo.nome = doc.nome.toLowerCase().replace(/(^|\s)\S/g, (l) => l.toUpperCase());
+    if (doc.cpf && doc.cpfValido) novo.cpf = doc.cpf;
+    if (doc.rg && rgValido(doc.rg)) novo.rg = doc.rg;
+    if (doc.nascimento) novo.nascimento = doc.nascimento;
+    (Object.keys(novo) as (keyof DadosCliente)[]).forEach((k) => novo[k] !== cliente[k] && editar(k, novo[k]));
+    setCliente(novo);
+    salvar({ data: { token, cliente: novo } }).catch(() => {});
+  };
 
   return (
     <div className="min-h-screen bg-background pb-16 font-sans text-foreground">
@@ -164,11 +179,12 @@ function PaginaCliente() {
                   onChange={(e) => editar(c.k, e.target.value)}
                   className={`mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm ${campoInvalido(c.k) ? "border-destructive" : "border-border"}`}
                 />
+                {campoInvalido(c.k) && <span className="mt-1 block text-[10px] text-destructive">{c.k === "cpf" ? "CPF inválido — confira os números." : c.k === "rg" ? "RG inválido — confira os números." : "Telefone inválido."}</span>}
               </label>
             ))}
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
               <Upload className="size-4" />
-              {ocupado === "anexo" ? "Enviando…" : `Anexar foto do documento (RG/CNH)${d.anexos ? ` · ${d.anexos} enviado(s)` : " — opcional"}`}
+              {ocupado === "anexo" ? (lendo ?? "Enviando…") : `Anexar foto do documento (RG/CNH)${d.anexos ? ` · ${d.anexos} enviado(s)` : " — opcional, ajuda a preencher"}`}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -178,6 +194,19 @@ function PaginaCliente() {
                   e.target.value = "";
                   if (!arq) return;
                   acao("anexo", async () => {
+                    let lido: DadosDocumento | null = null;
+                    try {
+                      lido = await lerDocumento(arq, setLendo);
+                    } catch {
+                      lido = null;
+                    } finally {
+                      setLendo(null);
+                    }
+                    setDoc(lido);
+                    if (lido && !lido.pareceDocumento) {
+                      setMsg({ tipo: "erro", texto: "Essa imagem não parece um RG ou CNH. Tire uma foto nítida do documento, de frente e com boa luz." });
+                      return;
+                    }
                     const fd = new FormData();
                     fd.append("token", token);
                     fd.append("arquivo", arq);
@@ -188,6 +217,19 @@ function PaginaCliente() {
                 }}
               />
             </label>
+            {doc?.pareceDocumento && (
+              <div className="space-y-2 rounded-lg bg-muted p-3 text-[11px]">
+                <p className="font-semibold">Lemos do documento:</p>
+                <p className="text-muted-foreground">
+                  {[doc.nome && `Nome: ${doc.nome}`, doc.cpf && `CPF: ${doc.cpf}${doc.cpfValido ? "" : " (inválido)"}`, doc.rg && `RG: ${doc.rg}`, doc.nascimento && `Nascimento: ${doc.nascimento.split("-").reverse().join("/")}`].filter(Boolean).join(" · ") || "Não conseguimos ler os dados. Preencha manualmente."}
+                </p>
+                {doc.cpf && doc.cpfValido === false && <p className="text-destructive">O CPF lido parece inválido — pode ser erro de leitura. Digite o CPF correto.</p>}
+                {avisosDoc.map((a) => <p key={a} className="text-destructive">Atenção: {a}. Confira se enviou o documento certo.</p>)}
+                {(doc.nome || doc.cpf || doc.rg || doc.nascimento) && (
+                  <button type="button" onClick={usarDoc} className="h-9 w-full rounded-lg border border-border bg-card font-semibold">Usar esses dados no formulário</button>
+                )}
+              </div>
+            )}
           </div>
         </Cartao>
 
