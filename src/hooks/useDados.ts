@@ -69,3 +69,12 @@ export function useInvalidarTudo() {
     queryClient.invalidateQueries({ queryKey: ["documentos"] });
   };
 }
+
+/** Perfil de quem empresta (chave Pix, taxa padrão). */
+export function usePerfilCredor(ativo = true) {
+  return useQuery({
+    queryKey: ["perfil-credor"],
+    queryFn: listarPerfilCredor,
+    enabled: ativo,
+  });
+}

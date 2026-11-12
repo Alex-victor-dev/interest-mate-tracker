@@ -286,3 +286,29 @@ export const listarQuitacoes = async () => {
     valor_principal_pago: Number(q.valor_principal_pago),
   }));
 };
+
+export type PerfilCredor = {
+  nome: string;
+  cpf: string;
+  telefone: string | null;
+  cidade: string | null;
+  chave_pix: string | null;
+  taxa_padrao: number | null;
+  dia_vencimento_padrao: number | null;
+};
+
+/** Dados de quem empresta: chave Pix para a cobrança e taxa usada nas respostas. */
+export const listarPerfilCredor = async (): Promise<PerfilCredor | null> => {
+  const { data, error } = await supabase
+    .from("credor_perfil")
+    .select("nome, cpf, telefone, cidade, chave_pix, taxa_padrao, dia_vencimento_padrao")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    ...data,
+    taxa_padrao: data.taxa_padrao === null ? null : Number(data.taxa_padrao),
+    dia_vencimento_padrao:
+      data.dia_vencimento_padrao === null ? null : Number(data.dia_vencimento_padrao),
+  } as PerfilCredor;
+};
