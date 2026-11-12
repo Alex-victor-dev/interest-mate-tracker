@@ -134,8 +134,8 @@ function PaginaCliente() {
     if (doc.cpf && doc.cpfValido) novo.cpf = doc.cpf;
     if (doc.rg && rgValido(doc.rg)) novo.rg = doc.rg;
     if (doc.nascimento) novo.nascimento = doc.nascimento;
-    (Object.keys(novo) as (keyof DadosCliente)[]).forEach((k) => novo[k] !== cliente[k] && editar(k, novo[k]));
     setCliente(novo);
+    if (d.pdfUrl) setD({ ...d, pdfUrl: null, status: "AGUARDANDO_PREENCHIMENTO" });
     salvar({ data: { token, cliente: novo } }).catch(() => {});
   };
 
