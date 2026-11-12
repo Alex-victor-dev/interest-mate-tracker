@@ -198,8 +198,10 @@ export type Database = {
           id: string
           juros_diario: number
           observacoes: string | null
+          socio_id: string | null
           status: string
           taxa_juros_mensal: number
+          taxa_socio: number | null
           updated_at: string
           user_id: string
           valor_principal: number
@@ -214,8 +216,10 @@ export type Database = {
           id?: string
           juros_diario?: number
           observacoes?: string | null
+          socio_id?: string | null
           status?: string
           taxa_juros_mensal: number
+          taxa_socio?: number | null
           updated_at?: string
           user_id: string
           valor_principal: number
@@ -230,8 +234,10 @@ export type Database = {
           id?: string
           juros_diario?: number
           observacoes?: string | null
+          socio_id?: string | null
           status?: string
           taxa_juros_mensal?: number
+          taxa_socio?: number | null
           updated_at?: string
           user_id?: string
           valor_principal?: number
@@ -242,6 +248,13 @@ export type Database = {
             columns: ["cliente_id"]
             isOneToOne: false
             referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emprestimos_socio_id_fkey"
+            columns: ["socio_id"]
+            isOneToOne: false
+            referencedRelation: "socios"
             referencedColumns: ["id"]
           },
         ]
@@ -402,6 +415,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      socios: {
+        Row: {
+          convite_token: string
+          created_at: string
+          id: string
+          nome: string
+          socio_user_id: string | null
+          telefone: string | null
+          user_id: string
+        }
+        Insert: {
+          convite_token?: string
+          created_at?: string
+          id?: string
+          nome: string
+          socio_user_id?: string | null
+          telefone?: string | null
+          user_id: string
+        }
+        Update: {
+          convite_token?: string
+          created_at?: string
+          id?: string
+          nome?: string
+          socio_user_id?: string | null
+          telefone?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       solicitacoes: {
         Row: {
