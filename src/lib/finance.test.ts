@@ -78,3 +78,11 @@ describe("cobranças mensais de juros", () => {
     ]);
   });
 });
+
+import { valorComAtraso as _vca } from "./finance";
+describe("juros diário por atraso", () => {
+  const c = { id: "x", emprestimo_id: "e", mes_referencia: "2026-12-01", valor_previsto: 300, data_vencimento: "2026-12-09", valor_pago: null, data_pagamento: null, status: "pendente" as const };
+  it("soma R$20 por dia: 3 dias de atraso = 360", () => expect(_vca(c, 20, "2026-12-12")).toBe(360));
+  it("sem atraso não soma", () => expect(_vca(c, 20, "2026-12-09")).toBe(300));
+  it("sem juros diário fica o valor do mês", () => expect(_vca(c, 0, "2026-12-20")).toBe(300));
+});

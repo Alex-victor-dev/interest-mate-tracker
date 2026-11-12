@@ -8,8 +8,8 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { quitarEmprestimo } from "@/lib/db";
-import { brl, dataBR, hojeISO, jurosMensal, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
+import { atualizarJurosDiario, quitarEmprestimo } from "@/lib/db";
+import { brl, dataBR, diasDeAtraso, hojeISO, jurosMensal, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
 
 export const Route = createFileRoute("/emprestimos")({
   head: () => ({
@@ -39,6 +39,7 @@ function EmprestimosPage() {
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [pagando, setPagando] = useState<{ cobranca: Cobranca; nome: string } | null>(null);
   const [quitando, setQuitando] = useState<Emprestimo | null>(null);
+  const [diario, setDiario] = useState<Emprestimo | null>(null);
   const ativo = !!session;
   useSincronizacao(ativo);
   const clientes = useClientes(ativo);
@@ -119,7 +120,12 @@ function EmprestimosPage() {
               {e.status === "ativo" && proxima && (
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs">
                   <span>
-                    Juros de {dataBR(proxima.data_vencimento)}: <b>{brl(proxima.valor_previsto)}</b>{" "}
+                    Juros de {dataBR(proxima.data_vencimento)}: <b>{brl(valorComAtraso(proxima, e.juros_diario))}</b>{" "}
+                    {(e.juros_diario ?? 0) > 0 && diasDeAtraso(proxima) > 0 && (
+                      <span className="text-destructive">
+                        ({brl(proxima.valor_previsto)} + {diasDeAtraso(proxima)} dia(s) × {brl(e.juros_diario ?? 0)}){" "}
+                      </span>
+                    )}
                     <StatusBadge status={statusCobranca(proxima)} />
                   </span>
                   <button
@@ -129,6 +135,17 @@ function EmprestimosPage() {
                     Registrar pagamento
                   </button>
                 </div>
+              )}
+              {e.status === "ativo" && (
+                <button
+                  onClick={() => setDiario(e)}
+                  className="mt-3 flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-xs"
+                >
+                  <span className="text-muted-foreground">Juros diário por atraso</span>
+                  <span className="font-medium">
+                    {(e.juros_diario ?? 0) > 0 ? `${brl(e.juros_diario ?? 0)} por dia` : "Não cobra"} · <u>Alterar</u>
+                  </span>
+                </button>
               )}
               {e.status === "ativo" && (
                 <button
@@ -146,10 +163,22 @@ function EmprestimosPage() {
       {pagando && (
         <PagamentoDialog
           cobranca={pagando.cobranca}
+          jurosDiario={(emprestimos.data ?? []).find((x) => x.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
           nomeCliente={pagando.nome}
           onFechar={() => setPagando(null)}
           onSalvo={() => {
             setPagando(null);
+            invalidar();
+          }}
+        />
+      )}
+      {diario && (
+        <JurosDiarioDialog
+          emprestimo={diario}
+          nomeCliente={nomeDe(diario.cliente_id)}
+          onFechar={() => setDiario(null)}
+          onSalvo={() => {
+            setDiario(null);
             invalidar();
           }}
         />
@@ -231,6 +260,62 @@ function QuitacaoDialog({
         className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
       >
         {salvando ? "Salvando…" : "Confirmar quitação"}
+      </button>
+    </Modal>
+  );
+}
+
+function JurosDiarioDialog({
+  emprestimo,
+  nomeCliente,
+  onFechar,
+  onSalvo,
+}: {
+  emprestimo: Emprestimo;
+  nomeCliente: string;
+  onFechar: () => void;
+  onSalvo: () => void;
+}) {
+  const [valor, setValor] = useState(String(emprestimo.juros_diario ?? 0).replace(".", ","));
+  const [salvando, setSalvando] = useState(false);
+
+  const salvar = async () => {
+    const numero = Number((valor || "0").replace(/\./g, "").replace(",", "."));
+    if (!(numero >= 0) || numero > 100000) {
+      toast.error("Informe um valor válido (0 para não cobrar).");
+      return;
+    }
+    setSalvando(true);
+    try {
+      await atualizarJurosDiario(emprestimo.id, Math.round(numero * 100) / 100);
+      toast.success("Juros diário salvo");
+      onSalvo();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Modal titulo={`Juros diário — ${nomeCliente}`} onFechar={onFechar}>
+      <p className="text-xs text-muted-foreground">
+        Valor somado por cada dia de atraso, junto com o juros do mês. Ex.: R$ 20,00 por dia. Use 0 para não cobrar.
+      </p>
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Valor por dia (R$)</span>
+        <input
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          inputMode="decimal"
+          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+        />
+      </label>
+      <button
+        disabled={salvando}
+        onClick={salvar}
+        className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+      >
+        {salvando ? "Salvando…" : "Salvar"}
       </button>
     </Modal>
   );

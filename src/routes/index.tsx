@@ -9,7 +9,7 @@ import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { RelatorioMes } from "@/components/RelatorioMes";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, usePerfilCredor, useSincronizacao } from "@/hooks/useDados";
-import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, type Cobranca } from "@/lib/finance";
+import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, valorComAtraso, type Cobranca } from "@/lib/finance";
 import { diasParaLembrete, linkLembrete, mensagemLembrete, telefoneWhatsApp } from "@/lib/lembretes";
 import { chavePixValida, gerarPix } from "@/lib/pix";
 
@@ -247,6 +247,7 @@ function Painel() {
       {pagando && (
         <PagamentoDialog
           cobranca={pagando.cobranca}
+          jurosDiario={emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
           nomeCliente={pagando.nome}
           onFechar={() => setPagando(null)}
           onSalvo={() => {
