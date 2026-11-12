@@ -21,7 +21,7 @@ describe("formalização", () => {
   it("exige campos obrigatórios do cliente", () => {
     expect(validarCliente({ nome: "Fulano" })).toBe("Informe o nome completo.");
     expect(
-      validarCliente({ nome: "Fulano de Tal", cpf: "52998224725", rg: "123", nascimento: "1990-01-01", telefone: "71999998888", email: "a@b.com", endereco: "Rua X, 1", cep: "40000-000" }),
+      validarCliente({ nome: "Fulano de Tal", cpf: "52998224725", rg: "1234567", nascimento: "1990-01-01", telefone: "71999998888", email: "a@b.com", endereco: "Rua X, 1", cep: "40000-000" }),
     ).toBeNull();
   });
 });
