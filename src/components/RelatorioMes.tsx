@@ -71,8 +71,9 @@ export function RelatorioMes({ clientes, emprestimos, cobrancas }: Props) {
             c.nome,
             c.cpf ?? "",
             c.telefone ?? "",
-            ativos.reduce((s, e) => s + e.valor_principal, 0).toFixed(2),
-            jurosDoCliente(c.id).toFixed(2),            String(ativos.length),
+            num(ativos.reduce((s, e) => s + e.valor_principal, 0)),
+            num(jurosDoCliente(c.id)),
+            String(ativos.length),
           ];
         }),
       ],
@@ -91,14 +92,14 @@ export function RelatorioMes({ clientes, emprestimos, cobrancas }: Props) {
             .reduce((s, c) => s + c.valor_previsto, 0);
           return [
             nomeDe(e.id),
-            e.valor_principal.toFixed(2),
-            String(e.taxa_juros_mensal),
+            num(e.valor_principal),
+            String(e.taxa_juros_mensal).replace(".", ","),
             dataBR(e.data_emprestimo),
             String(e.dia_vencimento),
             e.status === "ativo" ? "Ativo" : "Quitado",
-            jurosMensal(e).toFixed(2),
-            recebido.toFixed(2),
-            (e.status === "ativo" ? e.valor_principal + emAberto : 0).toFixed(2),
+            num(jurosMensal(e)),
+            num(recebido),
+            num(e.status === "ativo" ? e.valor_principal + emAberto : 0),
           ];
         }),
       ],
