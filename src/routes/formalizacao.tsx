@@ -22,6 +22,7 @@ import {
   type StatusFormalizacao,
 } from "@/lib/formalizacao";
 import { criarFormalizacao, enviarAssinadoCredor, renovarLink } from "@/lib/formalizacao.functions";
+import { chavePixValida, rotuloChavePix } from "@/lib/pix";
 
 export const Route = createFileRoute("/formalizacao")({
   head: () => ({
@@ -41,6 +42,7 @@ type Aba = "nova" | "pendentes" | "concluidas" | "historico";
 const inp = "mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm";
 const btn = "flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold disabled:opacity-50";
 const linkDe = (token: string) => `${window.location.origin}/f/${token}`;
+const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 
 const listar = async () => {
   const { data, error } = await supabase
@@ -151,30 +153,38 @@ function Selo({ s }: { s: StatusFormalizacao }) {
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${cor}`}>{rotuloFormalizacao[s]}</span>;
 }
 
-type Credor = { nome: string; cpf: string; rg: string | null; endereco: string | null; cidade: string | null; telefone: string | null; email: string | null } | null | undefined;
+type Credor = { nome: string; cpf: string; rg: string | null; endereco: string | null; cidade: string | null; telefone: string | null; email: string | null; chave_pix: string | null; taxa_padrao: string | number | null; dia_vencimento_padrao: string | number | null } | null | undefined;
 
 function CredorForm({ atual }: { atual: Credor }) {
   const qc = useQueryClient();
   const [editando, setEditando] = useState(!atual);
-  const [v, setV] = useState({ nome: atual?.nome ?? "", cpf: atual?.cpf ?? "", rg: atual?.rg ?? "", endereco: atual?.endereco ?? "", cidade: atual?.cidade ?? "", telefone: atual?.telefone ?? "", email: atual?.email ?? "" });
+  const [v, setV] = useState({ nome: atual?.nome ?? "", cpf: atual?.cpf ?? "", rg: atual?.rg ?? "", endereco: atual?.endereco ?? "", cidade: atual?.cidade ?? "", telefone: atual?.telefone ?? "", email: atual?.email ?? "", chave_pix: atual?.chave_pix ?? "", taxa_padrao: atual?.taxa_padrao === null || atual?.taxa_padrao === undefined ? "" : String(atual.taxa_padrao), dia_vencimento_padrao: atual?.dia_vencimento_padrao === null || atual?.dia_vencimento_padrao === undefined ? "" : String(atual.dia_vencimento_padrao) });
   if (!editando && atual)
     return (
       <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs">
         <div>
           <p className="text-[10px] uppercase text-muted-foreground">Credor</p>
           <p className="font-semibold">{atual.nome} · CPF {formatarCpf(atual.cpf)}</p>
+          {atual.chave_pix && <p className="text-[11px] text-muted-foreground">Pix: {rotuloChavePix(atual.chave_pix)} · juros {atual.taxa_padrao ? `${atual.taxa_padrao}% a.m.` : "não definidos"}</p>}
         </div>
         <button onClick={() => setEditando(true)} className="font-semibold text-primary">Editar</button>
       </div>
     );
   const salvar = async () => {
     if (v.nome.trim().split(/\s+/).length < 2 || !cpfValido(v.cpf)) { toast.error("Informe nome completo e CPF válido."); return; }
+    const chave = v.chave_pix.trim();
+    if (chave && !chavePixValida(chave)) { toast.error("Chave Pix inválida. Use CPF, CNPJ, e-mail, telefone ou chave aleatória."); return; }
+    const taxa = v.taxa_padrao.trim() === "" ? null : num(v.taxa_padrao);
+    if (taxa !== null && !(taxa >= 0 && taxa <= 100)) { toast.error("Juros ao mês devem estar entre 0 e 100."); return; }
+    const dia = v.dia_vencimento_padrao.trim() === "" ? null : Math.trunc(num(v.dia_vencimento_padrao));
+    if (dia !== null && !(dia >= 1 && dia <= 31)) { toast.error("Dia de pagar os juros deve ser de 1 a 31."); return; }
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("credor_perfil").upsert({ user_id: u.user!.id, ...v, cpf: v.cpf.replace(/\D/g, ""), updated_at: new Date().toISOString() });
+    const { error } = await supabase.from("credor_perfil").upsert({ user_id: u.user!.id, ...v, cpf: v.cpf.replace(/\D/g, ""), chave_pix: chave || null, taxa_padrao: taxa, dia_vencimento_padrao: dia, updated_at: new Date().toISOString() });
     if (error) { toast.error("Não foi possível salvar."); return; }
     toast.success("Dados de credor salvos.");
     setEditando(false);
     qc.invalidateQueries({ queryKey: ["credor"] });
+    qc.invalidateQueries({ queryKey: ["perfil-credor"] });
   };
   return (
     <section className="space-y-2 rounded-xl border border-border bg-card p-4">
@@ -186,6 +196,21 @@ function CredorForm({ atual }: { atual: Credor }) {
           <input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className={inp} />
         </label>
       ))}
+      <label className="block text-[11px] font-semibold text-muted-foreground">
+        Chave Pix (para receber os juros)
+        <input value={v.chave_pix} onChange={(e) => setV({ ...v, chave_pix: e.target.value })} className={inp} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-[11px] font-semibold text-muted-foreground">
+          Juros ao mês padrão (%)
+          <input inputMode="decimal" value={v.taxa_padrao} onChange={(e) => setV({ ...v, taxa_padrao: e.target.value })} className={inp} />
+        </label>
+        <label className="block text-[11px] font-semibold text-muted-foreground">
+          Dia de pagar os juros
+          <input inputMode="numeric" value={v.dia_vencimento_padrao} onChange={(e) => setV({ ...v, dia_vencimento_padrao: e.target.value })} className={inp} />
+        </label>
+      </div>
+      <p className="text-[11px] text-muted-foreground">A chave Pix entra na mensagem de cobrança com o código de pagamento pronto. A taxa e o dia padrão são usados na resposta automática aos pedidos.</p>
       <button onClick={salvar} className={`${btn} bg-primary text-primary-foreground`}>Salvar dados</button>
     </section>
   );

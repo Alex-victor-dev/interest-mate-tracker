@@ -23,4 +23,31 @@ describe("lembretes", () => {
     expect(m).toMatch(/300,00/);
     expect(m).toMatch(/1\.300,00/);
   });
+  it("anexa o Pix copia e cola quando existe", () => {
+    const m = mensagemLembrete({
+      nome: "Ana",
+      dias: 0,
+      vencimento: "2026-11-12",
+      juros: 300,
+      principal: 1000,
+      pix: "000201260014br.gov.bcb.pix011152998224725",
+    });
+    expect(m).toContain("Pix copia e cola:");
+    expect(m).toContain("000201260014br.gov.bcb.pix011152998224725");
+  });
+  it("sem Pix a mensagem não fala em Pix", () => {
+    const m = mensagemLembrete({ nome: "Ana", dias: 0, vencimento: "2026-11-12", juros: 300, principal: 1000 });
+    expect(m).not.toContain("Pix");
+  });
+  it("atraso longo sugere quitar de vez", () => {
+    const m = mensagemLembrete({ nome: "Ana", dias: -20, vencimento: "2026-10-23", juros: 300, principal: 1000 });
+    expect(m).toContain("Já são 20 dias");
+    expect(m).toContain("Para encerrar de vez");
+    expect(m).toContain("1.300,00");
+  });
+  it("atraso curto ainda oferece só os juros", () => {
+    const m = mensagemLembrete({ nome: "Ana", dias: -3, vencimento: "2026-11-09", juros: 300, principal: 1000 });
+    expect(m).toContain("Pague os juros de");
+    expect(m).not.toContain("encerrar de vez");
+  });
 });

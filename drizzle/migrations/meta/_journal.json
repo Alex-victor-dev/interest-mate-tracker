@@ -22,6 +22,13 @@
       "when": 1794512951508,
       "tag": "0002_solicitacoes_emprestimo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794513314144,
+      "tag": "0003_pix_e_padroes_credor",
+      "breakpoints": true
     }
   ]
 }

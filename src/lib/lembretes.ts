@@ -23,14 +23,24 @@ export const mensagemLembrete = (input: {
   vencimento: string;
   juros: number;
   principal: number;
+  pix?: string | null;
 }) => {
   const primeiro = input.nome.trim().split(/\s+/)[0] ?? "";
+  const total = input.principal + input.juros;
+  let msg: string;
   if (input.dias < 0) {
     const n = -input.dias;
-    return `Olá, ${primeiro}! Sua cobrança venceu em ${dataBR(input.vencimento)} e está atrasada há ${n} dia${n > 1 ? "s" : ""}. Pague os juros de ${brl(input.juros)} ou pague o valor integral de ${brl(input.principal + input.juros)} e fique livre.`;
+    const fim =
+      n >= 15
+        ? ` Já são ${n} dias. Para encerrar de vez, pague o valor integral de ${brl(total)} e fique livre.`
+        : ` Pague os juros de ${brl(input.juros)} ou pague o valor integral de ${brl(total)} e fique livre.`;
+    msg = `Olá, ${primeiro}! Sua cobrança venceu em ${dataBR(input.vencimento)} e está atrasada há ${n} dia${n > 1 ? "s" : ""}.${fim}`;
+  } else {
+    const quando = input.dias === 0 ? "vence hoje" : `vence daqui a dois dias (${dataBR(input.vencimento)})`;
+    msg = `Olá, ${primeiro}! Sua cobrança ${quando}. Pague os juros de ${brl(input.juros)} ou pague o valor integral de ${brl(total)} e fique livre.`;
   }
-  const quando = input.dias === 0 ? "vence hoje" : `vence daqui a dois dias (${dataBR(input.vencimento)})`;
-  return `Olá, ${primeiro}! Sua cobrança ${quando}. Pague os juros de ${brl(input.juros)} ou pague o valor integral de ${brl(input.principal + input.juros)} e fique livre.`;
+  if (input.pix) msg += `\n\nPix copia e cola:\n${input.pix}`;
+  return msg;
 };
 
 export const linkLembrete = (telefone: string, mensagem: string) =>

@@ -1,14 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { MessageCircle } from "lucide-react";
+import { AlertTriangle, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { brl } from "@/lib/finance";
+import { usePerfilCredor } from "@/hooks/useDados";
+import { brl, jurosMensal } from "@/lib/finance";
 import { linkLembrete, telefoneWhatsApp } from "@/lib/lembretes";
+
+/** Dias desde que o pedido chegou. */
+const diasEsperando = (criadoEm: string) =>
+  Math.floor((Date.now() - Date.parse(criadoEm)) / 86400000);
 
 export function PedidosEmprestimo({ userId }: { userId: string }) {
   const qc = useQueryClient();
+  const perfil = usePerfilCredor();
   const pedidos = useQuery({
     queryKey: ["solicitacoes"],
     queryFn: async () => {
@@ -33,7 +39,13 @@ export function PedidosEmprestimo({ userId }: { userId: string }) {
     qc.invalidateQueries({ queryKey: ["solicitacoes"] });
   };
 
-  const lista = pedidos.data ?? [];
+  const taxa = perfil.data?.taxa_padrao ?? null;
+  const dia = perfil.data?.dia_vencimento_padrao ?? null;
+
+  const lista = [...(pedidos.data ?? [])].sort(
+    (a, b) => diasEsperando(b.created_at) - diasEsperando(a.created_at),
+  );
+
   return (
     <section>
       <h2 className="text-sm font-semibold">
@@ -45,27 +57,48 @@ export function PedidosEmprestimo({ userId }: { userId: string }) {
           Copiar
         </button>
       </div>
+      {!taxa && (
+        <p className="mb-2 rounded-lg bg-warning/10 p-2 text-[11px] text-warning">
+          Defina seus juros ao mês em Formalização → Meus dados de credor para a resposta sair pronta com as condições.
+        </p>
+      )}
       <div className="divide-y divide-border rounded-xl border border-border bg-card">
         {lista.length === 0 && <p className="p-4 text-xs text-muted-foreground">Nenhum pedido novo.</p>}
         {lista.map((p) => {
           const tel = telefoneWhatsApp(p.telefone);
           const primeiro = p.nome.split(/\s+/)[0];
-          const msg = `Olá, ${primeiro}! Recebi seu pedido de empréstimo de ${brl(Number(p.valor))}. Vamos conversar?`;
+          const valor = Number(p.valor);
+          const juros = taxa === null ? null : jurosMensal({ valor_principal: valor, taxa_juros_mensal: taxa });
+          const msg = juros === null
+            ? `Olá, ${primeiro}! Recebi seu pedido de empréstimo de ${brl(valor)}. Vamos conversar?`
+            : `Olá, ${primeiro}! Recebi seu pedido de empréstimo de ${brl(valor)}. Ficaria assim: ${brl(juros)} de juros por mês (${taxa}% ao mês)${dia ? `, vencendo todo dia ${dia}` : ""}. Você paga só os juros e o valor fica com você até decidir quitar.`;
+          const esperando = diasEsperando(p.created_at);
           return (
             <div key={p.id} className="space-y-2 p-3">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-sm font-medium">{p.nome}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {brl(Number(p.valor))} · {new Date(p.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                    {brl(valor)} · {new Date(p.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
                   </p>
+                  {esperando >= 1 && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-destructive">
+                      <AlertTriangle className="size-3" /> Sem resposta há {esperando} dia{esperando > 1 ? "s" : ""}
+                    </p>
+                  )}
                 </div>
                 {tel && (
-                  <a href={linkLembrete(tel, msg)} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground">
+                  <a href={linkLembrete(tel, msg)} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground">
                     <MessageCircle className="size-3.5" /> Responder
                   </a>
                 )}
               </div>
+              {juros !== null && (
+                <p className="rounded-lg bg-muted p-2 text-[11px]">
+                  Proposta pronta: <strong>{brl(juros)}</strong> de juros por mês ({taxa}% ao mês)
+                  {dia ? ` · vence dia ${dia}` : ""} · total com juros {brl(valor + juros)}
+                </p>
+              )}
               <div className="flex gap-2 text-[11px]">
                 <Link to="/formalizacao" onClick={() => marcar(p.id, "atendida")} className="flex-1 rounded-lg bg-primary py-1.5 text-center font-semibold text-primary-foreground">
                   Criar proposta

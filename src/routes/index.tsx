@@ -1,14 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileUp, MessageCircle } from "lucide-react";
+import { Copy, FileUp, MessageCircle } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { PedidosEmprestimo } from "@/components/PedidosEmprestimo";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
+import { RelatorioMes } from "@/components/RelatorioMes";
 import { useProtegido } from "@/hooks/useAuth";
-import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
+import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, usePerfilCredor, useSincronizacao } from "@/hooks/useDados";
 import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, type Cobranca } from "@/lib/finance";
 import { diasParaLembrete, linkLembrete, mensagemLembrete, telefoneWhatsApp } from "@/lib/lembretes";
+import { chavePixValida, gerarPix } from "@/lib/pix";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -32,6 +35,7 @@ function Painel() {
   const clientes = useClientes(ativo);
   const emprestimos = useEmprestimos(ativo);
   const cobrancas = useCobrancas(ativo);
+  const perfil = usePerfilCredor(ativo);
   const invalidar = useInvalidarTudo();
 
   if (carregando || !session) return <Carregando />;
@@ -69,6 +73,23 @@ function Painel() {
     .slice(0, 6);
 
   // Lembretes: atrasadas (todo dia até pagar), vencendo hoje ou daqui a dois dias.
+  const chavePix =
+    perfil.data?.chave_pix && chavePixValida(perfil.data.chave_pix) ? perfil.data.chave_pix : null;
+  const pixDe = (c: Cobranca) => {
+    if (!chavePix) return null;
+    try {
+      return gerarPix({
+        chave: chavePix,
+        nome: perfil.data?.nome ?? "",
+        cidade: perfil.data?.cidade ?? "",
+        valor: c.valor_previsto,
+        txid: c.id,
+      });
+    } catch {
+      return null;
+    }
+  };
+
   const lembretes = cobs.flatMap((c) => {
     if (statusCobranca(c) === "pago") return [];
     const dias = diasParaLembrete(c.data_vencimento);
@@ -76,14 +97,16 @@ function Painel() {
     if (dias === null || !emp) return [];
     const cli = (clientes.data ?? []).find((x) => x.id === emp.cliente_id);
     const tel = telefoneWhatsApp(cli?.telefone ?? null);
+    const pix = pixDe(c);
     const msg = mensagemLembrete({
       nome: cli?.nome ?? "",
       dias,
       vencimento: c.data_vencimento,
       juros: c.valor_previsto,
       principal: emp.valor_principal,
+      pix,
     });
-    return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null }];
+    return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null, pix }];
   }).sort((a, b) => a.dias - b.dias);
 
   // Juros recebidos por mês (últimos 6 meses).
@@ -118,7 +141,7 @@ function Painel() {
       <section>
         <h2 className="text-sm font-semibold">Lembretes de hoje</h2>
         <p className="mb-2 text-[11px] text-muted-foreground">
-          Toque em Avisar no celular do seu WhatsApp Business: a mensagem abre pronta para o cliente.
+          Toque em Avisar no celular do seu WhatsApp Business: a mensagem abre pronta com o Pix copia e cola.
         </p>
         <div className="divide-y divide-border rounded-xl border border-border bg-card">
           {lembretes.length === 0 && (
@@ -135,14 +158,28 @@ function Painel() {
                 </p>
               </div>
               {l.link ? (
-                <a
-                  href={l.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground"
-                >
-                  <MessageCircle className="size-3.5" /> Avisar
-                </a>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <a
+                    href={l.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground"
+                  >
+                    <MessageCircle className="size-3.5" /> Avisar
+                  </a>
+                  {l.pix && (
+                    <button
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(l.pix ?? "")
+                          .then(() => toast.success("Pix copiado."))
+                      }
+                      className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10px] font-semibold"
+                    >
+                      <Copy className="size-3" /> Copiar Pix
+                    </button>
+                  )}
+                </div>
               ) : (
                 <span className="text-[11px] text-destructive">Sem celular válido</span>
               )}
@@ -198,6 +235,12 @@ function Painel() {
           ))}
         </div>
       </section>
+
+      <RelatorioMes
+        clientes={clientes.data ?? []}
+        emprestimos={emps}
+        cobrancas={cobs}
+      />
 
       {pagando && (
         <PagamentoDialog

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
-import { listarClientes, listarCobrancas, listarDocumentos, listarEmprestimos, sincronizarCobrancas } from "@/lib/db";
+import { listarClientes, listarCobrancas, listarDocumentos, listarEmprestimos, listarPerfilCredor, sincronizarCobrancas } from "@/lib/db";
 
 export function useClientes(ativo = true) {
   return useQuery({
@@ -68,4 +68,13 @@ export function useInvalidarTudo() {
     queryClient.invalidateQueries({ queryKey: ["cobrancas"] });
     queryClient.invalidateQueries({ queryKey: ["documentos"] });
   };
+}
+
+/** Perfil de quem empresta (chave Pix, taxa padrão). */
+export function usePerfilCredor(ativo = true) {
+  return useQuery({
+    queryKey: ["perfil-credor"],
+    queryFn: listarPerfilCredor,
+    enabled: ativo,
+  });
 }
