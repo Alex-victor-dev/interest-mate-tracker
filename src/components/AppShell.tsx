@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FileSignature, FileUp, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
+import { FileSignature, FileUp, Handshake, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -55,6 +55,7 @@ export function AppShell({
         <NavItem to="/clientes" rotulo="Clientes" icone={<Users className="size-5" />} />
         <NavItem to="/importar" rotulo="Importar" icone={<FileUp className="size-5" />} />
         <NavItem to="/emprestimos" rotulo="Empréstimos" icone={<Wallet className="size-5" />} />
+        <NavItem to="/socios" rotulo="Sócios" icone={<Handshake className="size-5" />} />
         <NavItem to="/formalizacao" rotulo="Formalização" aviso={revisar.data ?? 0} icone={<FileSignature className="size-5" />} />
       </nav>
     </div>
@@ -67,7 +68,7 @@ function NavItem({
   icone,
   aviso = 0,
 }: {
-  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao";
+  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao" | "/socios";
   rotulo: string;
   icone: ReactNode;
   aviso?: number;
