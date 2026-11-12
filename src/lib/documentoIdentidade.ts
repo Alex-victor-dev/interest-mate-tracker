@@ -66,7 +66,7 @@ export async function lerDocumento(arquivo: File, aoProgredir?: (m: string) => v
     if (doTexto.cpf) return doTexto;
     // CNH/RG digital: os dados ficam em imagem dentro do PDF — lê em alta resolução.
     aoProgredir?.("Lendo os dados do documento (pode levar 1 minuto)…");
-    texto = (await lerPdf(arquivo, aoProgredir, { forcarOcr: true, escala: 5.5, paginas: 1 })).texto;
+    texto = (await lerPdf(arquivo, aoProgredir, { forcarOcr: true, escala: 4.2, paginas: 1 })).texto;
   } else {
     aoProgredir?.("Lendo a foto do documento…");
     const { createWorker } = await import("tesseract.js");

@@ -4,8 +4,8 @@ export async function lerPdf(
   aoProgredir?: (msg: string) => void,
   opc: { forcarOcr?: boolean; escala?: number; paginas?: number } = {},
 ): Promise<{ texto: string; ocr: boolean }> {
-  const pdfjs = await import("pdfjs-dist");
-  const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
 
   const doc = await pdfjs.getDocument({ data: await arquivo.arrayBuffer() }).promise;
