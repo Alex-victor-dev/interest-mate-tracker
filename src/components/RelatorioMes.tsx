@@ -12,6 +12,9 @@ import {
   type Emprestimo,
 } from "@/lib/finance";
 
+/** Número no formato que o Excel em português entende: vírgula decimal. */
+const num = (v: number) => v.toFixed(2).replace(".", ",");
+
 type Props = {
   clientes: Cliente[];
   emprestimos: Emprestimo[];
@@ -69,8 +72,7 @@ export function RelatorioMes({ clientes, emprestimos, cobrancas }: Props) {
             c.cpf ?? "",
             c.telefone ?? "",
             ativos.reduce((s, e) => s + e.valor_principal, 0).toFixed(2),
-            jurosDoCliente(c.id).toFixed(2),
-            String(ativos.length),
+            jurosDoCliente(c.id).toFixed(2),            String(ativos.length),
           ];
         }),
       ],
