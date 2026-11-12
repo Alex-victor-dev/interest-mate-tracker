@@ -43,6 +43,13 @@
       "when": 1794514805768,
       "tag": "0005_socios_investidores",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794514905246,
+      "tag": "0006_socio_le_proprio_convite",
+      "breakpoints": true
     }
   ]
 }
