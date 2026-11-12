@@ -74,6 +74,14 @@ export const telefoneValido = (t: string) => {
   return d.length === 10 || d.length === 11;
 };
 
+/** RG: 5 a 14 caracteres (números, podendo terminar em X), sem todos os dígitos iguais. */
+export function rgValido(rg: string) {
+  const r = (rg ?? "").toUpperCase().replace(/[^0-9X]/g, "");
+  if (r.length < 5 || r.length > 14) return false;
+  if (!/^\d+X?$/.test(r)) return false;
+  return !/^(\d)\1+$/.test(r.replace("X", ""));
+}
+
 export const formatarCpf = (cpf: string) =>
   soDig(cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 
@@ -81,6 +89,7 @@ export function validarCliente(c: Partial<DadosCliente>): string | null {
   if (!c.nome || c.nome.trim().split(/\s+/).length < 2) return "Informe o nome completo.";
   if (!cpfValido(c.cpf ?? "")) return "CPF inválido.";
   if (!c.rg?.trim()) return "Informe o RG.";
+  if (!rgValido(c.rg)) return "RG inválido (confira os números).";
   if (!c.nascimento || !/^\d{4}-\d{2}-\d{2}$/.test(c.nascimento)) return "Informe a data de nascimento.";
   if (!telefoneValido(c.telefone ?? "")) return "Telefone inválido (DDD + número).";
   if (!c.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) return "E-mail inválido.";
