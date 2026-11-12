@@ -1,14 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileUp, MessageCircle } from "lucide-react";
+import { Copy, FileUp, MessageCircle } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { PedidosEmprestimo } from "@/components/PedidosEmprestimo";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
+import { RelatorioMes } from "@/components/RelatorioMes";
 import { useProtegido } from "@/hooks/useAuth";
-import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
+import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, usePerfilCredor, useSincronizacao } from "@/hooks/useDados";
 import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, type Cobranca } from "@/lib/finance";
 import { diasParaLembrete, linkLembrete, mensagemLembrete, telefoneWhatsApp } from "@/lib/lembretes";
+import { chavePixValida, gerarPix } from "@/lib/pix";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -32,6 +35,7 @@ function Painel() {
   const clientes = useClientes(ativo);
   const emprestimos = useEmprestimos(ativo);
   const cobrancas = useCobrancas(ativo);
+  const perfil = usePerfilCredor(ativo);
   const invalidar = useInvalidarTudo();
 
   if (carregando || !session) return <Carregando />;
@@ -69,6 +73,23 @@ function Painel() {
     .slice(0, 6);
 
   // Lembretes: atrasadas (todo dia até pagar), vencendo hoje ou daqui a dois dias.
+  const chavePix =
+    perfil.data?.chave_pix && chavePixValida(perfil.data.chave_pix) ? perfil.data.chave_pix : null;
+  const pixDe = (c: Cobranca) => {
+    if (!chavePix) return null;
+    try {
+      return gerarPix({
+        chave: chavePix,
+        nome: perfil.data?.nome ?? "",
+        cidade: perfil.data?.cidade ?? "",
+        valor: c.valor_previsto,
+        txid: c.id,
+      });
+    } catch {
+      return null;
+    }
+  };
+
   const lembretes = cobs.flatMap((c) => {
     if (statusCobranca(c) === "pago") return [];
     const dias = diasParaLembrete(c.data_vencimento);
@@ -76,14 +97,16 @@ function Painel() {
     if (dias === null || !emp) return [];
     const cli = (clientes.data ?? []).find((x) => x.id === emp.cliente_id);
     const tel = telefoneWhatsApp(cli?.telefone ?? null);
+    const pix = pixDe(c);
     const msg = mensagemLembrete({
       nome: cli?.nome ?? "",
       dias,
       vencimento: c.data_vencimento,
       juros: c.valor_previsto,
       principal: emp.valor_principal,
+      pix,
     });
-    return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null }];
+    return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null, pix }];
   }).sort((a, b) => a.dias - b.dias);
 
   // Juros recebidos por mês (últimos 6 meses).
