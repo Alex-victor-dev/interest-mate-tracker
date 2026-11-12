@@ -10,7 +10,7 @@ export type DadosDocumento = {
   nascimento?: string | undefined;
 };
 
-const PALAVRAS = /(REP[ÚU]BLICA|FEDERATIVA|IDENTIDADE|REGISTRO GERAL|CARTEIRA|HABILITA[ÇC][ÃA]O|DETRAN|FILIA[ÇC][ÃA]O|NATURALIDADE|SECRETARIA|SEGURAN[ÇC]A|EXPEDI[ÇC][ÃA]O|NASCIMENTO|CPF)/gi;
+const PALAVRAS = /(REP[ÚU]BLICA|FEDERATIVA|IDENTIDADE|REGISTRO GERAL|CARTEIRA|HABILITA[ÇC][ÃA]O|DETRAN|FILIA[ÇC][ÃA]O|NATURALIDADE|SECRETARIA|SEGURAN[ÇC]A|EXPEDI[ÇC][ÃA]O|NASCIMENTO|CPF|CNH|VALIDADE|BRASIL|NACIONAL|TR[ÂA]NSITO|ASSINATURA|EMISS[ÃA]O|DOC\.? IDENTIDADE|PERMISS[ÃA]O)/gi;
 
 export function extrairDocumento(bruto: string): DadosDocumento {
   const texto = bruto.replace(/[ \t]+/g, " ");
@@ -55,8 +55,38 @@ export async function lerDocumento(arquivo: File, aoProgredir?: (m: string) => v
     aoProgredir?.("Lendo a foto do documento…");
     const { createWorker } = await import("tesseract.js");
     const w = await createWorker("por");
-    texto = (await w.recognize(arquivo)).data.text;
-    await w.terminate();
+    let melhor: DadosDocumento | null = null;
+    let pontos = -1;
+    try {
+      for (const giro of [0, 90, 270, 180]) {
+        const img = await prepararImagem(arquivo, giro);
+        const t = (await w.recognize(img)).data.text;
+        const d = extrairDocumento(t);
+        const p = (t.match(PALAVRAS)?.length ?? 0) + (d.cpf ? 3 : 0) + (d.nome ? 1 : 0);
+        if (p > pontos) { pontos = p; melhor = d; }
+        if (d.pareceDocumento && d.cpf) break;
+      }
+    } finally {
+      await w.terminate();
+    }
+    return melhor ?? { pareceDocumento: false };
   }
   return extrairDocumento(texto);
+}
+
+/** Reduz, gira e deixa em tons de cinza com mais contraste (fotos de celular são grandes e escuras). */
+async function prepararImagem(arquivo: File, giro: number): Promise<HTMLCanvasElement> {
+  const bmp = await createImageBitmap(arquivo, { imageOrientation: "from-image" } as ImageBitmapOptions);
+  const esc = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * esc), h = Math.round(bmp.height * esc);
+  const lado = giro % 180 !== 0;
+  const c = document.createElement("canvas");
+  c.width = lado ? h : w;
+  c.height = lado ? w : h;
+  const ctx = c.getContext("2d")!;
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate((giro * Math.PI) / 180);
+  ctx.filter = "grayscale(1) contrast(1.6) brightness(1.1)";
+  ctx.drawImage(bmp, -w / 2, -h / 2, w, h);
+  return c;
 }

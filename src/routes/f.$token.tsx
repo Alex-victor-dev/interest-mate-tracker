@@ -203,16 +203,16 @@ function PaginaCliente() {
                       setLendo(null);
                     }
                     setDoc(lido);
-                    if (lido && !lido.pareceDocumento) {
-                      setMsg({ tipo: "erro", texto: "Essa imagem não parece um RG ou CNH. Tire uma foto nítida do documento, de frente e com boa luz." });
-                      return;
-                    }
                     const fd = new FormData();
                     fd.append("token", token);
                     fd.append("arquivo", arq);
                     const r = await anexar({ data: fd });
                     setD({ ...d, anexos: r.total });
-                    setMsg({ tipo: "ok", texto: "Documento anexado." });
+                    setMsg(
+                      lido?.pareceDocumento
+                        ? { tipo: "ok", texto: "Documento anexado." }
+                        : { tipo: "ok", texto: "Documento anexado, mas não conseguimos ler os dados da foto. Preencha os campos manualmente." },
+                    );
                   });
                 }}
               />
