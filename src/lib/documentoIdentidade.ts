@@ -59,7 +59,12 @@ export function divergencias(doc: DadosDocumento, c: { nome: string; cpf: string
 
 export async function lerDocumento(arquivo: File, aoProgredir?: (m: string) => void): Promise<DadosDocumento> {
   let texto = "";
-  if (arquivo.type === "application/pdf") {
+  const inicio = new Uint8Array(await arquivo.slice(0, 5).arrayBuffer());
+  const ehPdf =
+    arquivo.type === "application/pdf" ||
+    /\.pdf$/i.test(arquivo.name) ||
+    String.fromCharCode(...inicio) === "%PDF-";
+  if (ehPdf) {
     const { lerPdf } = await import("./lerPdf");
     texto = (await lerPdf(arquivo, aoProgredir)).texto;
     const doTexto = extrairDocumento(texto);
