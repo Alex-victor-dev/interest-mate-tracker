@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileUp } from "lucide-react";
+import { FileUp, MessageCircle } from "lucide-react";
 import { useState } from "react";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
@@ -7,6 +7,7 @@ import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
 import { brl, dataBR, hojeISO, mesAtual, nomeMes, somaMeses, statusCobranca, type Cobranca } from "@/lib/finance";
+import { diasParaLembrete, linkLembrete, mensagemLembrete, telefoneWhatsApp } from "@/lib/lembretes";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -66,6 +67,24 @@ function Painel() {
     .sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento))
     .slice(0, 6);
 
+  // Lembretes: cobranças em aberto que vencem hoje ou daqui a dois dias.
+  const lembretes = cobs.flatMap((c) => {
+    if (statusCobranca(c) === "pago") return [];
+    const dias = diasParaLembrete(c.data_vencimento);
+    const emp = emps.find((e) => e.id === c.emprestimo_id);
+    if (dias === null || !emp) return [];
+    const cli = (clientes.data ?? []).find((x) => x.id === emp.cliente_id);
+    const tel = telefoneWhatsApp(cli?.telefone ?? null);
+    const msg = mensagemLembrete({
+      nome: cli?.nome ?? "",
+      dias,
+      vencimento: c.data_vencimento,
+      juros: c.valor_previsto,
+      principal: emp.valor_principal,
+    });
+    return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null }];
+  });
+
   // Juros recebidos por mês (últimos 6 meses).
   const meses = Array.from({ length: 6 }, (_, i) => somaMeses(mes, i - 5));
   const porMes = meses.map((m) => ({
@@ -92,6 +111,37 @@ function Painel() {
           </div>
         ))}
       </div>
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold">Lembretes de hoje</h2>
+        <div className="divide-y divide-border rounded-xl border border-border bg-card">
+          {lembretes.length === 0 && (
+            <p className="p-4 text-xs text-muted-foreground">Nenhum cliente para lembrar hoje.</p>
+          )}
+          {lembretes.map((l) => (
+            <div key={l.c.id} className="flex items-center justify-between gap-2 p-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{l.nome}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {l.dias === 0 ? "Vence hoje" : `Vence em 2 dias (${dataBR(l.c.data_vencimento)})`} · {brl(l.c.valor_previsto)}
+                </p>
+              </div>
+              {l.link ? (
+                <a
+                  href={l.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1 rounded-lg bg-success px-2.5 py-1.5 text-[11px] font-semibold text-success-foreground"
+                >
+                  <MessageCircle className="size-3.5" /> Avisar
+                </a>
+              ) : (
+                <span className="text-[11px] text-destructive">Sem celular válido</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section>
         <h2 className="mb-2 text-sm font-semibold">Próximos vencimentos</h2>
