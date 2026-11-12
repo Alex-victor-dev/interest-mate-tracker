@@ -195,9 +195,12 @@ function PaginaCliente() {
                   if (!arq) return;
                   acao("anexo", async () => {
                     let lido: DadosDocumento | null = null;
+                    let erroLeitura = "";
                     try {
                       lido = await lerDocumento(arq, setLendo);
-                    } catch {
+                    } catch (err) {
+                      console.error(err);
+                      erroLeitura = err instanceof Error ? err.message : String(err);
                       lido = null;
                     } finally {
                       setLendo(null);
@@ -211,7 +214,7 @@ function PaginaCliente() {
                     setMsg(
                       lido?.pareceDocumento
                         ? { tipo: "ok", texto: "Documento anexado." }
-                        : { tipo: "ok", texto: "Documento anexado, mas não conseguimos ler os dados da foto. Preencha os campos manualmente." },
+                        : { tipo: "ok", texto: `Documento anexado, mas não conseguimos ler os dados da foto. Preencha os campos manualmente.${erroLeitura ? ` (motivo: ${erroLeitura.slice(0, 120)})` : ""}` },
                     );
                   });
                 }}
