@@ -24,7 +24,7 @@ const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const dataExtenso = (iso: string) => {
   const meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const [a, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return `${d} de ${meses[m - 1]} de ${a}`;
+  return `${d} de ${meses[(m ?? 1) - 1]} de ${a}`;
 };
 
 export type DadosPdf = {

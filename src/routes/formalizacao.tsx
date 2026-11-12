@@ -168,10 +168,10 @@ function CredorForm({ atual }: { atual: Credor }) {
       </div>
     );
   const salvar = async () => {
-    if (v.nome.trim().split(/\s+/).length < 2 || !cpfValido(v.cpf)) return toast.error("Informe nome completo e CPF válido.");
+    if (v.nome.trim().split(/\s+/).length < 2 || !cpfValido(v.cpf)) { toast.error("Informe nome completo e CPF válido."); return; }
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("credor_perfil").upsert({ user_id: u.user!.id, ...v, cpf: v.cpf.replace(/\D/g, ""), updated_at: new Date().toISOString() });
-    if (error) return toast.error("Não foi possível salvar.");
+    if (error) { toast.error("Não foi possível salvar."); return; }
     toast.success("Dados de credor salvos.");
     setEditando(false);
     qc.invalidateQueries({ queryKey: ["credor"] });
@@ -199,7 +199,7 @@ function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: 
   const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
   const enviar = async () => {
     const valor = num(v.valor), taxa = num(v.taxa);
-    if (!(valor > 0) || !(taxa >= 0) || !v.dataVencimento) return toast.error("Preencha valor, taxa e vencimento.");
+    if (!(valor > 0) || !(taxa >= 0) || !v.dataVencimento) { toast.error("Preencha valor, taxa e vencimento."); return; }
     setOcupado(true);
     try {
       const r = await criar({

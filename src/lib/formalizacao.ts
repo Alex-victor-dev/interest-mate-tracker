@@ -97,12 +97,12 @@ function ate999(n: number): string {
   if (n === 100) return "cem";
   const c = Math.floor(n / 100), r = n % 100;
   const partes: string[] = [];
-  if (c) partes.push(CEN[c]);
+  if (c) partes.push(CEN[c] ?? "");
   if (r < 20) {
-    if (r) partes.push(UN[r]);
+    if (r) partes.push(UN[r] ?? "");
   } else {
     const d = Math.floor(r / 10), u = r % 10;
-    partes.push(u ? `${DEZ[d]} e ${UN[u]}` : DEZ[d]);
+    partes.push(u ? `${DEZ[d]} e ${UN[u]}` : (DEZ[d] ?? ""));
   }
   return partes.join(" e ");
 }
