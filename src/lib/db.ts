@@ -332,6 +332,7 @@ export const listarSocios = async (): Promise<Socio[]> => {
   const { data, error } = await supabase
     .from("socios")
     .select("id, nome, telefone, convite_token, socio_user_id")
+    .eq("user_id", await userId())
     .order("nome");
   if (error) throw error;
   return (data ?? []) as Socio[];

@@ -8,8 +8,9 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, quitarEmprestimo } from "@/lib/db";
-import { brl, dataBR, diasDeAtraso, hojeISO, jurosMensal, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
+import { atualizarJurosDiario, definirSocioEmprestimo, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
+import { useQuery } from "@tanstack/react-query";
+import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, jurosMensal, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
 
 export const Route = createFileRoute("/emprestimos")({
   head: () => ({
@@ -40,12 +41,14 @@ function EmprestimosPage() {
   const [pagando, setPagando] = useState<{ cobranca: Cobranca; nome: string } | null>(null);
   const [quitando, setQuitando] = useState<Emprestimo | null>(null);
   const [diario, setDiario] = useState<Emprestimo | null>(null);
+  const [capital, setCapital] = useState<Emprestimo | null>(null);
   const ativo = !!session;
   useSincronizacao(ativo);
   const clientes = useClientes(ativo);
   const emprestimos = useEmprestimos(ativo);
   const cobrancas = useCobrancas(ativo);
   const invalidar = useInvalidarTudo();
+  const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: ativo });
 
   if (carregando || !session) return <Carregando />;
   if (clientes.isLoading || emprestimos.isLoading || cobrancas.isLoading) return <Carregando />;
@@ -136,6 +139,18 @@ function EmprestimosPage() {
                   </button>
                 </div>
               )}
+              <button
+                onClick={() => setCapital(e)}
+                className="mt-3 flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-xs"
+              >
+                <span className="text-muted-foreground">De quem é o dinheiro</span>
+                <span className="text-right font-medium">
+                  {e.socio_id
+                    ? `${(socios.data ?? []).find((s) => s.id === e.socio_id)?.nome ?? "Sócio"} · ele ${brl(divisaoJuros(e).socio)} / você ${brl(divisaoJuros(e).credor)}`
+                    : "Meu"}{" "}
+                  · <u>Alterar</u>
+                </span>
+              </button>
               {e.status === "ativo" && (
                 <button
                   onClick={() => setDiario(e)}
@@ -179,6 +194,18 @@ function EmprestimosPage() {
           onFechar={() => setDiario(null)}
           onSalvo={() => {
             setDiario(null);
+            invalidar();
+          }}
+        />
+      )}
+      {capital && (
+        <CapitalDialog
+          emprestimo={capital}
+          socios={socios.data ?? []}
+          nomeCliente={nomeDe(capital.cliente_id)}
+          onFechar={() => setCapital(null)}
+          onSalvo={() => {
+            setCapital(null);
             invalidar();
           }}
         />
@@ -315,6 +342,71 @@ function JurosDiarioDialog({
         onClick={salvar}
         className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
       >
+        {salvando ? "Salvando…" : "Salvar"}
+      </button>
+    </Modal>
+  );
+}
+
+function CapitalDialog({
+  emprestimo,
+  socios,
+  nomeCliente,
+  onFechar,
+  onSalvo,
+}: {
+  emprestimo: Emprestimo;
+  socios: Socio[];
+  nomeCliente: string;
+  onFechar: () => void;
+  onSalvo: () => void;
+}) {
+  const [socio, setSocio] = useState(emprestimo.socio_id ?? "");
+  const [taxa, setTaxa] = useState(String(emprestimo.taxa_socio ?? "").replace(".", ","));
+  const [salvando, setSalvando] = useState(false);
+  const numero = Number((taxa || "0").replace(",", "."));
+  const previa = divisaoJuros({ ...emprestimo, socio_id: socio || null, taxa_socio: numero });
+
+  const salvar = async () => {
+    if (socio && !(numero > 0 && numero <= emprestimo.taxa_juros_mensal)) {
+      toast.error(`A parte do sócio deve ser entre 0 e ${emprestimo.taxa_juros_mensal}%.`);
+      return;
+    }
+    setSalvando(true);
+    try {
+      await definirSocioEmprestimo(emprestimo.id, socio || null, socio ? numero : null);
+      toast.success("Salvo");
+      onSalvo();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Modal titulo={`De quem é o dinheiro — ${nomeCliente}`} onFechar={onFechar}>
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Capital</span>
+        <select value={socio} onChange={(e) => setSocio(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
+          <option value="">Meu dinheiro</option>
+          {socios.map((s) => (
+            <option key={s.id} value={s.id}>{s.nome}</option>
+          ))}
+        </select>
+      </label>
+      {socios.length === 0 && <p className="text-[11px] text-muted-foreground">Cadastre sócios na tela Sócios.</p>}
+      {socio && (
+        <label className="block">
+          <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">
+            Parte do sócio (% ao mês, de {emprestimo.taxa_juros_mensal}%)
+          </span>
+          <input value={taxa} onChange={(e) => setTaxa(e.target.value)} inputMode="decimal" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+        </label>
+      )}
+      <p className="rounded-lg bg-muted px-3 py-2 text-xs">
+        Juros do mês {brl(previa.total)}: sócio <b>{brl(previa.socio)}</b> · você <b className="text-success">{brl(previa.credor)}</b>
+      </p>
+      <button disabled={salvando} onClick={salvar} className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60">
         {salvando ? "Salvando…" : "Salvar"}
       </button>
     </Modal>
