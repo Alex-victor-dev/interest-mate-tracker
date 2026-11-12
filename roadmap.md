@@ -6,3 +6,6 @@
 - [ ] Trocar Painel, Clientes e Empréstimos dos exemplos para os dados reais
 - [ ] Abrir documentos do cliente; registrar pagamentos
 - [x] Formalização Digital (GOV.BR): proposta, link, página do cliente, PDF, assinaturas, efetivação
+
+- [ ] Lembretes automáticos diários pelo WhatsApp Business (9h Bahia: 2 dias antes, no dia, e todo dia enquanto atrasado)
+- [ ] Página pública para cliente solicitar empréstimo (valor) e credor receber a solicitação no app
