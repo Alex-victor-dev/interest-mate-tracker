@@ -20,9 +20,20 @@ export function extrairDocumento(bruto: string): DadosDocumento {
   const rg =
     texto.match(/(?:REGISTRO GERAL|RG|IDENTIDADE)[^\dA-Z]{0,15}([\d.\-]{5,14}[0-9Xx]?)/i)?.[1]?.replace(/[^\dXx]/g, "").toUpperCase() ??
     undefined;
-  const dn = texto.match(/NASCIMENTO[^\d]{0,20}(\d{2})[/.-](\d{2})[/.-](\d{4})/i);
+  const linhas = bruto.split("\n");
+  const depois = (rotulo: RegExp) => {
+    const i = linhas.findIndex((l) => rotulo.test(l));
+    return i < 0 ? [] : linhas.slice(i + 1, i + 3);
+  };
+  const dn =
+    texto.match(/NASCIMENTO[^\d]{0,20}(\d{2})[/.-](\d{2})[/.-](\d{4})/i) ??
+    depois(/NASCIMENTO/i).join(" ").match(/(\d{2})[/.-](\d{2})[/.-](\d{4})/);
   const nascimento = dn ? `${dn[3]}-${dn[2]}-${dn[1]}` : undefined;
-  const nome = texto
+  const nomeCnh = depois(/NOME E SOBRENOME/i)
+    .map((l) => l.match(/[A-ZÀ-Ú]{2,}(?:\s+[A-ZÀ-Ú]{2,}){1,6}/)?.[0])
+    .find(Boolean);
+  const rgCnh = depois(/DOC\.? IDENTIDADE/i).join(" ").match(/\b(\d{5,14}[0-9Xx]?)\b/)?.[1];
+  const nome = nomeCnh ?? texto
     .match(/NOME(?: E SOBRENOME| CIVIL)?\s*:?\s*\n?\s*([A-ZÀ-Ú]{2,}(?:\s+[A-ZÀ-Ú]{2,}){1,6})/)?.[1]
     ?.split("\n")[0]
     ?.trim();
@@ -31,7 +42,7 @@ export function extrairDocumento(bruto: string): DadosDocumento {
     nome,
     cpf,
     cpfValido: cpf ? cpfValido(cpf) : undefined,
-    rg,
+    rg: rgCnh ?? rg,
     nascimento,
   };
 }
@@ -51,6 +62,11 @@ export async function lerDocumento(arquivo: File, aoProgredir?: (m: string) => v
   if (arquivo.type === "application/pdf") {
     const { lerPdf } = await import("./lerPdf");
     texto = (await lerPdf(arquivo, aoProgredir)).texto;
+    const doTexto = extrairDocumento(texto);
+    if (doTexto.cpf) return doTexto;
+    // CNH/RG digital: os dados ficam em imagem dentro do PDF — lê em alta resolução.
+    aoProgredir?.("Lendo os dados do documento (pode levar 1 minuto)…");
+    texto = (await lerPdf(arquivo, aoProgredir, { forcarOcr: true, escala: 5.5, paginas: 1 })).texto;
   } else {
     aoProgredir?.("Lendo a foto do documento…");
     const { createWorker } = await import("tesseract.js");
