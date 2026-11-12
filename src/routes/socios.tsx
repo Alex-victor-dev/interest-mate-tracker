@@ -38,7 +38,10 @@ function SociosPage() {
 
   const adicionar = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (nome.trim().length < 2) return toast.error("Informe o nome do sócio.");
+    if (nome.trim().length < 2) {
+      toast.error("Informe o nome do sócio.");
+      return;
+    }
     try {
       await criarSocio({ nome: nome.trim(), telefone });
       setNome("");
