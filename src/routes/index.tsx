@@ -3,6 +3,7 @@ import { FileUp, MessageCircle } from "lucide-react";
 import { useState } from "react";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
+import { PedidosEmprestimo } from "@/components/PedidosEmprestimo";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
@@ -111,6 +112,8 @@ function Painel() {
           </div>
         ))}
       </div>
+
+      <PedidosEmprestimo userId={session.user.id} />
 
       <section>
         <h2 className="text-sm font-semibold">Lembretes de hoje</h2>

@@ -16,6 +16,7 @@ import { Route as EmprestimosRouteImport } from './routes/emprestimos'
 import { Route as FormalizacaoRouteImport } from './routes/formalizacao'
 import { Route as ImportarRouteImport } from './routes/importar'
 import { Route as FTokenRouteImport } from './routes/f.$token'
+import { Route as PedirCodigoRouteImport } from './routes/pedir.$codigo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,11 @@ const FTokenRoute = FTokenRouteImport.update({
   path: '/f/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PedirCodigoRoute = PedirCodigoRouteImport.update({
+  id: '/pedir/$codigo',
+  path: '/pedir/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +67,7 @@ export interface FileRoutesByFullPath {
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
   '/f/$token': typeof FTokenRoute
+  '/pedir/$codigo': typeof PedirCodigoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByTo {
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
   '/f/$token': typeof FTokenRoute
+  '/pedir/$codigo': typeof PedirCodigoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,6 +88,7 @@ export interface FileRoutesById {
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
   '/f/$token': typeof FTokenRoute
+  '/pedir/$codigo': typeof PedirCodigoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +100,7 @@ export interface FileRouteTypes {
     | '/formalizacao'
     | '/importar'
     | '/f/$token'
+    | '/pedir/$codigo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +110,7 @@ export interface FileRouteTypes {
     | '/formalizacao'
     | '/importar'
     | '/f/$token'
+    | '/pedir/$codigo'
   id:
     | '__root__'
     | '/'
@@ -109,6 +120,7 @@ export interface FileRouteTypes {
     | '/formalizacao'
     | '/importar'
     | '/f/$token'
+    | '/pedir/$codigo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -119,6 +131,7 @@ export interface RootRouteChildren {
   FormalizacaoRoute: typeof FormalizacaoRoute
   ImportarRoute: typeof ImportarRoute
   FTokenRoute: typeof FTokenRoute
+  PedirCodigoRoute: typeof PedirCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -172,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pedir/$codigo': {
+      id: '/pedir/$codigo'
+      path: '/pedir/$codigo'
+      fullPath: '/pedir/$codigo'
+      preLoaderRoute: typeof PedirCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -183,6 +203,7 @@ const rootRouteChildren: RootRouteChildren = {
   FormalizacaoRoute: FormalizacaoRoute,
   ImportarRoute: ImportarRoute,
   FTokenRoute: FTokenRoute,
+  PedirCodigoRoute: PedirCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
