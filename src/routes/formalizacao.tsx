@@ -22,6 +22,7 @@ import {
   type StatusFormalizacao,
 } from "@/lib/formalizacao";
 import { criarFormalizacao, enviarAssinadoCredor, renovarLink } from "@/lib/formalizacao.functions";
+import { chavePixValida, rotuloChavePix } from "@/lib/pix";
 
 export const Route = createFileRoute("/formalizacao")({
   head: () => ({
@@ -41,6 +42,7 @@ type Aba = "nova" | "pendentes" | "concluidas" | "historico";
 const inp = "mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm";
 const btn = "flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold disabled:opacity-50";
 const linkDe = (token: string) => `${window.location.origin}/f/${token}`;
+const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 
 const listar = async () => {
   const { data, error } = await supabase
