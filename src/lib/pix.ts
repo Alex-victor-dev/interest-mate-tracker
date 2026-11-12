@@ -33,17 +33,15 @@ export const crc16 = (s: string) => {
 export function cnpjValido(cnpj: string) {
   const d = soDig(cnpj);
   if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
-  const calc = (de: number, ate: number) => {
-    let soma = 0;
-    let pos = ate - de + 1;
-    for (let i = de; i < ate; i++) {
-      soma += Number(d[i]) * pos--;
-      if (pos < 2) pos = 9;
-    }
+  const dv = (base: string, pesos: number[]) => {
+    const soma = pesos.reduce((s, p, i) => s + Number(base[i]) * p, 0);
     const r = soma % 11;
     return r < 2 ? 0 : 11 - r;
   };
-  return calc(0, 11) === Number(d[12]) && calc(0, 12) === Number(d[13]);
+  return (
+    dv(d.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[12]) &&
+    dv(d.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[13])
+  );
 }
 
 /** CPF, CNPJ, e-mail, telefone brasileiro ou chave aleatória de 32 caracteres. */

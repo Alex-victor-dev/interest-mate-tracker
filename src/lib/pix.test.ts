@@ -39,7 +39,7 @@ describe("gerarPix", () => {
     expect(f["54"]).toBe("300.00");
     expect(f["58"]).toBe("BR");
     expect(f["59"]).toBe("ALEX SILVA");
-    expect(f["60"]).toBe("SALVADOR, BA");
+    expect(f["60"]).toBe("SALVADOR BA");
   });
 
   it("guarda a chave Pix dentro do campo da conta", () => {
