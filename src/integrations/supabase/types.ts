@@ -97,6 +97,42 @@ export type Database = {
           },
         ]
       }
+      credor_perfil: {
+        Row: {
+          cidade: string | null
+          cpf: string
+          email: string | null
+          endereco: string | null
+          nome: string
+          rg: string | null
+          telefone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cidade?: string | null
+          cpf: string
+          email?: string | null
+          endereco?: string | null
+          nome: string
+          rg?: string | null
+          telefone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cidade?: string | null
+          cpf?: string
+          email?: string | null
+          endereco?: string | null
+          nome?: string
+          rg?: string | null
+          telefone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       documentos: {
         Row: {
           caminho: string
@@ -198,6 +234,128 @@ export type Database = {
           },
         ]
       }
+      formalizacao_eventos: {
+        Row: {
+          ator: string
+          created_at: string
+          descricao: string
+          formalizacao_id: string
+          id: string
+          ip: string | null
+          tipo: string
+          user_id: string
+        }
+        Insert: {
+          ator: string
+          created_at?: string
+          descricao: string
+          formalizacao_id: string
+          id?: string
+          ip?: string | null
+          tipo: string
+          user_id: string
+        }
+        Update: {
+          ator?: string
+          created_at?: string
+          descricao?: string
+          formalizacao_id?: string
+          id?: string
+          ip?: string | null
+          tipo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "formalizacao_eventos_formalizacao_id_fkey"
+            columns: ["formalizacao_id"]
+            isOneToOne: false
+            referencedRelation: "formalizacoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      formalizacoes: {
+        Row: {
+          anexos: string[]
+          cliente: Json
+          cliente_id: string | null
+          condicoes: string | null
+          created_at: string
+          credor: Json
+          data_inicio: string
+          data_vencimento: string
+          dia_vencimento: number
+          emprestimo_id: string | null
+          expira_em: string
+          id: string
+          local_emissao: string | null
+          motivo_rejeicao: string | null
+          pdf_cliente_assinado: string | null
+          pdf_final: string | null
+          pdf_gerado: string | null
+          periodicidade: string
+          status: string
+          taxa_juros_mensal: number
+          token_hash: string
+          updated_at: string
+          user_id: string
+          valor_principal: number
+        }
+        Insert: {
+          anexos?: string[]
+          cliente?: Json
+          cliente_id?: string | null
+          condicoes?: string | null
+          created_at?: string
+          credor: Json
+          data_inicio: string
+          data_vencimento: string
+          dia_vencimento?: number
+          emprestimo_id?: string | null
+          expira_em: string
+          id?: string
+          local_emissao?: string | null
+          motivo_rejeicao?: string | null
+          pdf_cliente_assinado?: string | null
+          pdf_final?: string | null
+          pdf_gerado?: string | null
+          periodicidade?: string
+          status?: string
+          taxa_juros_mensal: number
+          token_hash: string
+          updated_at?: string
+          user_id: string
+          valor_principal: number
+        }
+        Update: {
+          anexos?: string[]
+          cliente?: Json
+          cliente_id?: string | null
+          condicoes?: string | null
+          created_at?: string
+          credor?: Json
+          data_inicio?: string
+          data_vencimento?: string
+          dia_vencimento?: number
+          emprestimo_id?: string | null
+          expira_em?: string
+          id?: string
+          local_emissao?: string | null
+          motivo_rejeicao?: string | null
+          pdf_cliente_assinado?: string | null
+          pdf_final?: string | null
+          pdf_gerado?: string | null
+          periodicidade?: string
+          status?: string
+          taxa_juros_mensal?: number
+          token_hash?: string
+          updated_at?: string
+          user_id?: string
+          valor_principal?: number
+        }
+        Relationships: []
+      }
       quitacoes: {
         Row: {
           created_at: string
@@ -238,7 +396,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      efetivar_formalizacao: { Args: { _id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
