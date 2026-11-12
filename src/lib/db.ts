@@ -63,7 +63,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;
@@ -72,6 +72,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
     valor_principal: Number(e.valor_principal),
     taxa_juros_mensal: Number(e.taxa_juros_mensal),
     juros_diario: Number(e.juros_diario ?? 0),
+    taxa_socio: e.taxa_socio === null ? null : Number(e.taxa_socio),
   })) as Emprestimo[];
 };
 
@@ -317,4 +318,42 @@ export const listarPerfilCredor = async (): Promise<PerfilCredor | null> => {
     dia_vencimento_padrao:
       data.dia_vencimento_padrao === null ? null : Number(data.dia_vencimento_padrao),
   } as PerfilCredor;
+};
+
+export type Socio = {
+  id: string;
+  nome: string;
+  telefone: string | null;
+  convite_token: string;
+  socio_user_id: string | null;
+};
+
+export const listarSocios = async (): Promise<Socio[]> => {
+  const { data, error } = await supabase
+    .from("socios")
+    .select("id, nome, telefone, convite_token, socio_user_id")
+    .order("nome");
+  if (error) throw error;
+  return (data ?? []) as Socio[];
+};
+
+export const criarSocio = async (input: { nome: string; telefone: string }) => {
+  const { error } = await supabase
+    .from("socios")
+    .insert({ user_id: await userId(), nome: input.nome, telefone: input.telefone || null });
+  if (error) throw error;
+};
+
+export const excluirSocio = async (id: string) => {
+  const { error } = await supabase.from("socios").delete().eq("id", id);
+  if (error) throw error;
+};
+
+/** Define de quem é o capital do empréstimo e a parte do sócio nos juros. */
+export const definirSocioEmprestimo = async (id: string, socio_id: string | null, taxa_socio: number | null) => {
+  const { error } = await supabase
+    .from("emprestimos")
+    .update({ socio_id, taxa_socio: socio_id ? taxa_socio : null })
+    .eq("id", id);
+  if (error) throw error;
 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  divisaoJuros,
   mesLimiteCobranca,
   mesesDevidos,
   primeiroMes,
@@ -85,4 +86,16 @@ describe("juros diário por atraso", () => {
   it("soma R$20 por dia: 3 dias de atraso = 360", () => expect(_vca(c, 20, "2026-12-12")).toBe(360));
   it("sem atraso não soma", () => expect(_vca(c, 20, "2026-12-09")).toBe(300));
   it("sem juros diário fica o valor do mês", () => expect(_vca(c, 0, "2026-12-20")).toBe(300));
+});
+
+describe("divisaoJuros", () => {
+  it("R$ 1.000 a 30% com sócio a 10%: sócio 100, credor 200", () => {
+    expect(divisaoJuros({ valor_principal: 1000, taxa_juros_mensal: 30, socio_id: "s", taxa_socio: 10 })).toEqual({ total: 300, socio: 100, credor: 200 });
+  });
+  it("sem sócio tudo fica com o credor", () => {
+    expect(divisaoJuros({ valor_principal: 1000, taxa_juros_mensal: 30, socio_id: null, taxa_socio: 10 })).toEqual({ total: 300, socio: 0, credor: 300 });
+  });
+  it("parte do sócio nunca passa da taxa total", () => {
+    expect(divisaoJuros({ valor_principal: 1000, taxa_juros_mensal: 30, socio_id: "s", taxa_socio: 50 }).socio).toBe(300);
+  });
 });
