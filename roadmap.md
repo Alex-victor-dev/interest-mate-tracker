@@ -9,3 +9,7 @@
 
 - [x] Lembretes manuais diários (hoje, 2 dias antes, atrasados todo dia) pelo WhatsApp do credor
 - [x] Página pública para cliente solicitar empréstimo (valor) e credor receber a solicitação no app
+- [ ] Pix copia e cola na mensagem de lembrete (chave Pix do credor)
+- [ ] Responder pedido com proposta pronta (juros calculados no valor pedido)
+- [ ] Cobrar de quem não respondeu (pedido parado + atraso longo)
+- [ ] Relatório do mês e planilha (CSV)
