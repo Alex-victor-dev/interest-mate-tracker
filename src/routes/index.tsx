@@ -67,7 +67,7 @@ function Painel() {
     .sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento))
     .slice(0, 6);
 
-  // Lembretes: cobranças em aberto que vencem hoje ou daqui a dois dias.
+  // Lembretes: atrasadas (todo dia até pagar), vencendo hoje ou daqui a dois dias.
   const lembretes = cobs.flatMap((c) => {
     if (statusCobranca(c) === "pago") return [];
     const dias = diasParaLembrete(c.data_vencimento);
@@ -83,7 +83,7 @@ function Painel() {
       principal: emp.valor_principal,
     });
     return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null }];
-  });
+  }).sort((a, b) => a.dias - b.dias);
 
   // Juros recebidos por mês (últimos 6 meses).
   const meses = Array.from({ length: 6 }, (_, i) => somaMeses(mes, i - 5));
@@ -113,7 +113,10 @@ function Painel() {
       </div>
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold">Lembretes de hoje</h2>
+        <h2 className="text-sm font-semibold">Lembretes de hoje</h2>
+        <p className="mb-2 text-[11px] text-muted-foreground">
+          Toque em Avisar no celular do seu WhatsApp Business: a mensagem abre pronta para o cliente.
+        </p>
         <div className="divide-y divide-border rounded-xl border border-border bg-card">
           {lembretes.length === 0 && (
             <p className="p-4 text-xs text-muted-foreground">Nenhum cliente para lembrar hoje.</p>
@@ -123,7 +126,9 @@ function Painel() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{l.nome}</p>
                 <p className="text-[11px] text-muted-foreground">
-                  {l.dias === 0 ? "Vence hoje" : `Vence em 2 dias (${dataBR(l.c.data_vencimento)})`} · {brl(l.c.valor_previsto)}
+                  {l.dias < 0 ? (
+                    <span className="font-semibold text-destructive">Atrasado há {-l.dias} dia{l.dias < -1 ? "s" : ""}</span>
+                  ) : l.dias === 0 ? "Vence hoje" : `Vence em 2 dias (${dataBR(l.c.data_vencimento)})`} · {brl(l.c.valor_previsto)}
                 </p>
               </div>
               {l.link ? (
