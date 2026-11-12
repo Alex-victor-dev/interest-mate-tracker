@@ -34,7 +34,10 @@ function AuthPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (session) navigate({ to: "/", replace: true });
+    if (!session) return;
+    const convite = sessionStorage.getItem("convite");
+    if (convite) navigate({ to: "/convite/$token", params: { token: convite }, replace: true });
+    else navigate({ to: "/", replace: true });
   }, [session, navigate]);
 
   const enviar = async (e: React.FormEvent) => {

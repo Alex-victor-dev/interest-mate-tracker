@@ -18,6 +18,10 @@ export type Emprestimo = {
   observacoes: string | null;
   /** Valor fixo em R$ somado por dia de atraso (0 = sem juros diário). */
   juros_diario?: number;
+  /** Sócio dono do capital (null = dinheiro do próprio credor). */
+  socio_id?: string | null;
+  /** Parte da taxa mensal que vai para o sócio, em % do principal. */
+  taxa_socio?: number | null;
 };
 
 export type Cobranca = {
@@ -163,3 +167,17 @@ export const diasDeAtraso = (c: Cobranca, hoje = hojeISO()) => {
 /** Valor a cobrar hoje: juros do mês + valor diário fixo × dias de atraso. */
 export const valorComAtraso = (c: Cobranca, jurosDiario = 0, hoje = hojeISO()) =>
   Math.round((c.valor_previsto + diasDeAtraso(c, hoje) * (Number(jurosDiario) || 0)) * 100) / 100;
+
+/**
+ * Divide o juros do mês entre sócio e credor. Ex.: R$ 1.000 a 30% com sócio a 10%
+ * -> sócio R$ 100, credor R$ 200. Sem sócio, tudo fica com o credor.
+ */
+export const divisaoJuros = (
+  e: Pick<Emprestimo, "valor_principal" | "taxa_juros_mensal" | "socio_id" | "taxa_socio">,
+) => {
+  const total = jurosMensal(e);
+  if (!e.socio_id) return { total, socio: 0, credor: total };
+  const taxa = Math.min(Math.max(Number(e.taxa_socio) || 0, 0), Number(e.taxa_juros_mensal));
+  const socio = Math.round(Number(e.valor_principal) * (taxa / 100) * 100) / 100;
+  return { total, socio, credor: Math.round((total - socio) * 100) / 100 };
+};

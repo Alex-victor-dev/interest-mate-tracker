@@ -1,0 +1,100 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { Carregando } from "@/components/AppShell";
+import { useProtegido } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { brl, dataBR } from "@/lib/finance";
+import { painelSocio } from "@/lib/socio.functions";
+
+export const Route = createFileRoute("/meu-painel")({
+  head: () => ({
+    meta: [
+      { title: "Painel do sócio — Meu Controle de Empréstimos" },
+      { name: "description", content: "Empréstimos feitos com o seu capital, sua parte nos juros e atrasos." },
+      { property: "og:title", content: "Painel do sócio" },
+      { property: "og:description", content: "Acompanhe seu capital emprestado e seus ganhos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: MeuPainel,
+});
+
+function MeuPainel() {
+  const { session, carregando } = useProtegido();
+  const buscar = useServerFn(painelSocio);
+  const q = useQuery({ queryKey: ["painel-socio"], queryFn: () => buscar(), enabled: !!session, refetchInterval: 60000 });
+  if (carregando || !session || q.isLoading) return <Carregando />;
+  if (q.error) return <p className="p-6 text-center text-xs text-destructive">Não foi possível carregar o painel.</p>;
+  const d = q.data!;
+  const ativos = d.linhas.filter((l) => l.status === "ativo");
+  const capital = ativos.reduce((t, l) => t + l.valor, 0);
+  const mes = ativos.reduce((t, l) => t + l.juros_socio_mes, 0);
+  const recebido = d.linhas.reduce((t, l) => t + l.recebido_socio, 0);
+  const atrasados = ativos.filter((l) => l.atrasado);
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <header className="border-b border-border bg-card px-4 py-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Painel do sócio</p>
+            <h1 className="text-lg font-bold">{d.socio ? `Olá, ${d.nome.split(" ")[0]}` : "Sem convite"}</h1>
+          </div>
+          <div className="flex gap-2 text-xs">
+            <Link to="/" className="rounded-full border border-border px-3 py-1.5">App</Link>
+            <button onClick={() => supabase.auth.signOut()} className="rounded-full border border-border px-3 py-1.5">Sair</button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-4xl space-y-4 p-4">
+        {!d.socio ? (
+          <p className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">
+            Esta conta ainda não está ligada a nenhum convite de sócio. Abra o link que você recebeu.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Card rotulo="Capital emprestado" valor={brl(capital)} />
+              <Card rotulo="Sua parte por mês" valor={brl(mes)} />
+              <Card rotulo="Já recebido (estimado)" valor={brl(recebido)} cor="text-success" />
+              <Card rotulo="Em atraso" valor={String(atrasados.length)} cor={atrasados.length ? "text-destructive" : ""} />
+            </div>
+            {d.linhas.length === 0 && (
+              <p className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">Nenhum empréstimo com o seu capital ainda.</p>
+            )}
+            {[...d.linhas].sort((a, b) => Number(b.atrasado) - Number(a.atrasado)).map((l) => (
+              <div key={l.id} className={`rounded-xl border bg-card p-4 ${l.atrasado ? "border-destructive" : "border-border"}`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{l.cliente}</p>
+                    <p className="text-[11px] text-muted-foreground">{dataBR(l.data_emprestimo)} · vence dia {l.dia_vencimento}</p>
+                  </div>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${l.status === "quitado" ? "bg-muted text-muted-foreground" : l.atrasado ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>
+                    {l.status === "quitado" ? "Quitado" : l.atrasado ? `Atrasado ${l.dias_atraso}d` : "Em dia"}
+                  </span>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                  <div><p className="text-muted-foreground">Valor</p><p className="font-semibold">{brl(l.valor)}</p></div>
+                  <div><p className="text-muted-foreground">Sua taxa</p><p className="font-semibold">{l.taxa_socio}% ao mês</p></div>
+                  <div><p className="text-muted-foreground">Sua parte/mês</p><p className="font-semibold">{brl(l.juros_socio_mes)}</p></div>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Card({ rotulo, valor, cor = "" }: { rotulo: string; valor: string; cor?: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-3">
+      <p className="text-[10px] uppercase text-muted-foreground">{rotulo}</p>
+      <p className={`text-base font-bold ${cor}`}>{valor}</p>
+    </div>
+  );
+}

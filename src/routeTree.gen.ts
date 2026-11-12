@@ -15,6 +15,9 @@ import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as EmprestimosRouteImport } from './routes/emprestimos'
 import { Route as FormalizacaoRouteImport } from './routes/formalizacao'
 import { Route as ImportarRouteImport } from './routes/importar'
+import { Route as MeuPainelRouteImport } from './routes/meu-painel'
+import { Route as SociosRouteImport } from './routes/socios'
+import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as FTokenRouteImport } from './routes/f.$token'
 import { Route as PedirCodigoRouteImport } from './routes/pedir.$codigo'
 
@@ -48,6 +51,21 @@ const ImportarRoute = ImportarRouteImport.update({
   path: '/importar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeuPainelRoute = MeuPainelRouteImport.update({
+  id: '/meu-painel',
+  path: '/meu-painel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SociosRoute = SociosRouteImport.update({
+  id: '/socios',
+  path: '/socios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConviteTokenRoute = ConviteTokenRouteImport.update({
+  id: '/convite/$token',
+  path: '/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FTokenRoute = FTokenRouteImport.update({
   id: '/f/$token',
   path: '/f/$token',
@@ -66,6 +84,9 @@ export interface FileRoutesByFullPath {
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/meu-painel': typeof MeuPainelRoute
+  '/socios': typeof SociosRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/f/$token': typeof FTokenRoute
   '/pedir/$codigo': typeof PedirCodigoRoute
 }
@@ -76,6 +97,9 @@ export interface FileRoutesByTo {
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/meu-painel': typeof MeuPainelRoute
+  '/socios': typeof SociosRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/f/$token': typeof FTokenRoute
   '/pedir/$codigo': typeof PedirCodigoRoute
 }
@@ -87,6 +111,9 @@ export interface FileRoutesById {
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/meu-painel': typeof MeuPainelRoute
+  '/socios': typeof SociosRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/f/$token': typeof FTokenRoute
   '/pedir/$codigo': typeof PedirCodigoRoute
 }
@@ -99,6 +126,9 @@ export interface FileRouteTypes {
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
+    | '/meu-painel'
+    | '/socios'
+    | '/convite/$token'
     | '/f/$token'
     | '/pedir/$codigo'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +139,9 @@ export interface FileRouteTypes {
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
+    | '/meu-painel'
+    | '/socios'
+    | '/convite/$token'
     | '/f/$token'
     | '/pedir/$codigo'
   id:
@@ -119,6 +152,9 @@ export interface FileRouteTypes {
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
+    | '/meu-painel'
+    | '/socios'
+    | '/convite/$token'
     | '/f/$token'
     | '/pedir/$codigo'
   fileRoutesById: FileRoutesById
@@ -130,6 +166,9 @@ export interface RootRouteChildren {
   EmprestimosRoute: typeof EmprestimosRoute
   FormalizacaoRoute: typeof FormalizacaoRoute
   ImportarRoute: typeof ImportarRoute
+  MeuPainelRoute: typeof MeuPainelRoute
+  SociosRoute: typeof SociosRoute
+  ConviteTokenRoute: typeof ConviteTokenRoute
   FTokenRoute: typeof FTokenRoute
   PedirCodigoRoute: typeof PedirCodigoRoute
 }
@@ -178,6 +217,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImportarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meu-painel': {
+      id: '/meu-painel'
+      path: '/meu-painel'
+      fullPath: '/meu-painel'
+      preLoaderRoute: typeof MeuPainelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/socios': {
+      id: '/socios'
+      path: '/socios'
+      fullPath: '/socios'
+      preLoaderRoute: typeof SociosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/convite/$token': {
+      id: '/convite/$token'
+      path: '/convite/$token'
+      fullPath: '/convite/$token'
+      preLoaderRoute: typeof ConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/f/$token': {
       id: '/f/$token'
       path: '/f/$token'
@@ -202,6 +262,9 @@ const rootRouteChildren: RootRouteChildren = {
   EmprestimosRoute: EmprestimosRoute,
   FormalizacaoRoute: FormalizacaoRoute,
   ImportarRoute: ImportarRoute,
+  MeuPainelRoute: MeuPainelRoute,
+  SociosRoute: SociosRoute,
+  ConviteTokenRoute: ConviteTokenRoute,
   FTokenRoute: FTokenRoute,
   PedirCodigoRoute: PedirCodigoRoute,
 }

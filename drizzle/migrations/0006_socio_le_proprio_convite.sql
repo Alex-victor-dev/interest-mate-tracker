@@ -1,0 +1,1 @@
+CREATE POLICY socios_self_read ON public.socios FOR SELECT TO authenticated USING (socio_user_id = auth.uid());

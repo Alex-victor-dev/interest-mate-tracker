@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FileSignature, FileUp, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
+import { FileSignature, FileUp, Handshake, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,15 @@ export function AppShell({
     queryFn: async () =>
       (await supabase.from("formalizacoes").select("id", { count: "exact", head: true }).eq("status", "AGUARDANDO_REVISAO_ADMINISTRADOR")).count ?? 0,
   });
+  const souSocio = useQuery({
+    queryKey: ["sou-socio"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return false;
+      const { count } = await supabase.from("socios").select("id", { count: "exact", head: true }).eq("socio_user_id", data.user.id);
+      return (count ?? 0) > 0;
+    },
+  });
   const sair = async () => {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
@@ -38,6 +47,12 @@ export function AppShell({
             <h1 className="text-lg font-bold tracking-tight">{titulo}</h1>
             <p className="text-xs text-muted-foreground">{subtitulo}</p>
           </div>
+          <div className="flex items-center gap-2">
+          {souSocio.data && (
+            <Link to="/meu-painel" className="flex h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground">
+              Painel do sócio
+            </Link>
+          )}
           <button
             onClick={sair}
             title="Sair"
@@ -45,6 +60,7 @@ export function AppShell({
           >
             Sair <LogOut className="size-3.5 text-muted-foreground" />
           </button>
+          </div>
         </div>
       </header>
 
@@ -55,6 +71,7 @@ export function AppShell({
         <NavItem to="/clientes" rotulo="Clientes" icone={<Users className="size-5" />} />
         <NavItem to="/importar" rotulo="Importar" icone={<FileUp className="size-5" />} />
         <NavItem to="/emprestimos" rotulo="Empréstimos" icone={<Wallet className="size-5" />} />
+        <NavItem to="/socios" rotulo="Sócios" icone={<Handshake className="size-5" />} />
         <NavItem to="/formalizacao" rotulo="Formalização" aviso={revisar.data ?? 0} icone={<FileSignature className="size-5" />} />
       </nav>
     </div>
@@ -67,7 +84,7 @@ function NavItem({
   icone,
   aviso = 0,
 }: {
-  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao";
+  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao" | "/socios";
   rotulo: string;
   icone: ReactNode;
   aviso?: number;
