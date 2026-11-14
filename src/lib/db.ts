@@ -30,6 +30,7 @@ export const listarClientes = async (): Promise<Cliente[]> => {
 export const salvarCliente = async (input: {
   id?: string;
   nome: string;
+  cpf?: string;
   telefone: string;
   observacoes: string;
 }) => {
@@ -38,6 +39,7 @@ export const salvarCliente = async (input: {
       .from("clientes")
       .update({
         nome: input.nome,
+        ...(input.cpf !== undefined ? { cpf: input.cpf || null } : {}),
         telefone: input.telefone || null,
         observacoes: input.observacoes || null,
       })

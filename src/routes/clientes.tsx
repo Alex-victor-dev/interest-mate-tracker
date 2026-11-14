@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, Trash2 } from "lucide-react";
+import { FileText, Pencil, Trash2 } from "lucide-react";
+import { Modal } from "@/components/Modal";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useDocumentos, useEmprestimos, useSincronizacao } from "@/hooks/useDados";
-import { excluirCliente, urlDocumento } from "@/lib/db";
+import { excluirCliente, salvarCliente, urlDocumento } from "@/lib/db";
 import { brl, dataBR, jurosMensal, statusCobranca } from "@/lib/finance";
 
 export const Route = createFileRoute("/clientes")({
@@ -32,6 +33,27 @@ function ClientesPage() {
   const [aberto, setAberto] = useState<string | null>(null);
   const qc = useQueryClient();
   const [excluindo, setExcluindo] = useState(false);
+  const [editando, setEditando] = useState<{ id: string; nome: string; cpf: string; telefone: string; observacoes: string } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  const salvarEdicao = async () => {
+    if (!editando) return;
+    const cpf = editando.cpf.replace(/\D/g, "");
+    if (!editando.nome.trim()) return toast.error("Informe o nome.");
+    if (cpf && cpf.length !== 11) return toast.error("CPF precisa ter 11 números.");
+    setSalvando(true);
+    try {
+      await salvarCliente({ ...editando, nome: editando.nome.trim(), cpf });
+      await qc.invalidateQueries();
+      setEditando(null);
+      toast.success("Cliente atualizado.");
+    } catch (e) {
+      const msg = String((e as { message?: string })?.message ?? "");
+      toast.error(msg.includes("duplicate") ? "Já existe outro cliente com esse CPF." : "Não foi possível salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  };
   const ativo = !!session;
   useSincronizacao(ativo);
   const clientes = useClientes(ativo);
@@ -154,6 +176,14 @@ function ClientesPage() {
                     ))}
                   </div>
                   <button
+                    onClick={() =>
+                      setEditando({ id: c.id, nome: c.nome, cpf: c.cpf ?? "", telefone: c.telefone ?? "", observacoes: c.observacoes ?? "" })
+                    }
+                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-border py-2 text-xs font-semibold"
+                  >
+                    <Pencil className="size-3.5" /> Editar dados
+                  </button>
+                  <button
                     disabled={excluindo}
                     onClick={() => excluir(c.id, c.nome, emps.length)}
                     className="flex w-full items-center justify-center gap-1 rounded-lg border border-destructive/40 py-2 text-xs font-semibold text-destructive disabled:opacity-50"
@@ -166,6 +196,33 @@ function ClientesPage() {
           );
         })}
       </div>
+      {editando && (
+        <Modal titulo="Editar cliente" onFechar={() => setEditando(null)}>
+          {([
+            ["nome", "Nome", "text"],
+            ["cpf", "CPF", "numeric"],
+            ["telefone", "Telefone", "tel"],
+            ["observacoes", "Observações", "text"],
+          ] as const).map(([k, rotulo, modo]) => (
+            <label key={k} className="block text-xs">
+              <span className="mb-1 block text-muted-foreground">{rotulo}</span>
+              <input
+                inputMode={modo === "text" ? undefined : modo}
+                value={editando[k]}
+                onChange={(ev) => setEditando({ ...editando, [k]: ev.target.value })}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              />
+            </label>
+          ))}
+          <button
+            disabled={salvando}
+            onClick={salvarEdicao}
+            className="w-full rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {salvando ? "Salvando..." : "Salvar"}
+          </button>
+        </Modal>
+      )}
     </AppShell>
   );
 }
