@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FileText } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useDocumentos, useEmprestimos, useSincronizacao } from "@/hooks/useDados";
-import { urlDocumento } from "@/lib/db";
+import { excluirCliente, urlDocumento } from "@/lib/db";
 import { brl, dataBR, jurosMensal, statusCobranca } from "@/lib/finance";
 
 export const Route = createFileRoute("/clientes")({
@@ -29,6 +30,8 @@ const cpfBR = (cpf: string | null) =>
 function ClientesPage() {
   const { session, carregando } = useProtegido();
   const [aberto, setAberto] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const [excluindo, setExcluindo] = useState(false);
   const ativo = !!session;
   useSincronizacao(ativo);
   const clientes = useClientes(ativo);
@@ -45,6 +48,24 @@ function ClientesPage() {
       window.open(await urlDocumento(caminho), "_blank");
     } catch {
       toast.error("Não foi possível abrir o documento.");
+    }
+  };
+
+  const excluir = async (id: string, nome: string, qtd: number) => {
+    const aviso = qtd
+      ? `Excluir ${nome}? Os ${qtd} empréstimo(s), juros e documentos dele também serão apagados.`
+      : `Excluir ${nome}?`;
+    if (!window.confirm(aviso)) return;
+    setExcluindo(true);
+    try {
+      await excluirCliente(id);
+      setAberto(null);
+      await qc.invalidateQueries();
+      toast.success("Cliente excluído.");
+    } catch {
+      toast.error("Não foi possível excluir o cliente.");
+    } finally {
+      setExcluindo(false);
     }
   };
 
@@ -132,6 +153,13 @@ function ClientesPage() {
                       </button>
                     ))}
                   </div>
+                  <button
+                    disabled={excluindo}
+                    onClick={() => excluir(c.id, c.nome, emps.length)}
+                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-destructive/40 py-2 text-xs font-semibold text-destructive disabled:opacity-50"
+                  >
+                    <Trash2 className="size-3.5" /> {excluindo ? "Excluindo..." : "Excluir cliente"}
+                  </button>
                 </div>
               )}
             </div>
