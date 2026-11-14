@@ -189,6 +189,7 @@ export type Database = {
       }
       emprestimos: {
         Row: {
+          cliente_final: string | null
           cliente_id: string
           created_at: string
           data_emprestimo: string
@@ -198,6 +199,7 @@ export type Database = {
           id: string
           juros_diario: number
           observacoes: string | null
+          repasse: boolean
           socio_id: string | null
           status: string
           taxa_juros_mensal: number
@@ -207,6 +209,7 @@ export type Database = {
           valor_principal: number
         }
         Insert: {
+          cliente_final?: string | null
           cliente_id: string
           created_at?: string
           data_emprestimo: string
@@ -216,6 +219,7 @@ export type Database = {
           id?: string
           juros_diario?: number
           observacoes?: string | null
+          repasse?: boolean
           socio_id?: string | null
           status?: string
           taxa_juros_mensal: number
@@ -225,6 +229,7 @@ export type Database = {
           valor_principal: number
         }
         Update: {
+          cliente_final?: string | null
           cliente_id?: string
           created_at?: string
           data_emprestimo?: string
@@ -234,6 +239,7 @@ export type Database = {
           id?: string
           juros_diario?: number
           observacoes?: string | null
+          repasse?: boolean
           socio_id?: string | null
           status?: string
           taxa_juros_mensal?: number
