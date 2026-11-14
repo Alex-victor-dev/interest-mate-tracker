@@ -49,7 +49,10 @@ function Painel() {
   };
 
   const mes = mesAtual();
-  const principalAtivo = emps.filter((e) => e.status === "ativo").reduce((s, e) => s + e.valor_principal, 0);
+  const ativos = emps.filter((e) => e.status === "ativo");
+  const principalAtivo = ativos.reduce((s, e) => s + e.valor_principal, 0);
+  const capitalSocios = ativos.filter((e) => e.socio_id).reduce((s, e) => s + e.valor_principal, 0);
+  const capitalMeu = principalAtivo - capitalSocios;
   const recebidoMes = cobs
     .filter((c) => c.data_pagamento?.startsWith(mes.slice(0, 7)))
     .reduce((s, c) => s + (c.valor_pago ?? 0), 0);
@@ -57,10 +60,14 @@ function Painel() {
   const atrasadas = cobs.filter((c) => statusCobranca(c) === "atrasado");
   const totalAtraso = atrasadas.reduce((s, c) => s + c.valor_previsto, 0);
 
-  const kpis = [
+  const kpis: { rotulo: string; valor: string; cor?: string; detalhe?: string }[] = [
     { rotulo: "Clientes", valor: String((clientes.data ?? []).length) },
     { rotulo: "Empréstimos", valor: String(emps.length) },
-    { rotulo: "Principal ativo", valor: brl(principalAtivo) },
+    {
+      rotulo: "Capital na rua",
+      valor: brl(principalAtivo),
+      detalhe: `Seu: ${brl(capitalMeu)} · Sócios: ${brl(capitalSocios)}`,
+    },
     { rotulo: "Juros recebidos no mês", valor: brl(recebidoMes), cor: "text-success" },
     { rotulo: "Juros previstos no mês", valor: brl(previstoMes) },
     { rotulo: "Em atraso", valor: brl(totalAtraso), cor: "text-destructive" },
@@ -134,6 +141,7 @@ function Painel() {
           <div key={k.rotulo} className="rounded-xl border border-border bg-card p-4">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{k.rotulo}</p>
             <p className={`mt-1 text-xl font-bold ${k.cor ?? ""}`}>{k.valor}</p>
+            {k.detalhe && <p className="mt-1 text-[11px] text-muted-foreground">{k.detalhe}</p>}
           </div>
         ))}
       </div>
