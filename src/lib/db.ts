@@ -54,7 +54,31 @@ export const salvarCliente = async (input: {
   if (error) throw error;
 };
 
+/** Exclui o cliente com tudo que é dele: empréstimos, cobranças, quitações e documentos. */
 export const excluirCliente = async (id: string) => {
+  const { data: emps, error: e1 } = await supabase.from("emprestimos").select("id").eq("cliente_id", id);
+  if (e1) throw e1;
+  const ids = (emps ?? []).map((e) => e.id);
+  const { data: docs, error: e2 } = await supabase.from("documentos").select("caminho").eq("cliente_id", id);
+  if (e2) throw e2;
+  if (docs?.length) await supabase.storage.from("documentos").remove(docs.map((d) => d.caminho));
+  const passos = [
+    supabase.from("documentos").delete().eq("cliente_id", id),
+    ...(ids.length
+      ? [
+          supabase.from("cobrancas_juros").delete().in("emprestimo_id", ids),
+          supabase.from("quitacoes").delete().in("emprestimo_id", ids),
+          supabase.from("formalizacoes").update({ emprestimo_id: null }).in("emprestimo_id", ids),
+        ]
+      : []),
+    supabase.from("formalizacoes").update({ cliente_id: null }).eq("cliente_id", id),
+  ];
+  for (const p of passos) {
+    const { error } = await p;
+    if (error) throw error;
+  }
+  const { error: e3 } = await supabase.from("emprestimos").delete().eq("cliente_id", id);
+  if (e3) throw e3;
   const { error } = await supabase.from("clientes").delete().eq("id", id);
   if (error) throw error;
 };
