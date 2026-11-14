@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FileSignature, FileUp, Handshake, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
+import { ArrowLeftRight, FileSignature, FileUp, Handshake, LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -66,11 +66,12 @@ export function AppShell({
 
       <main className="mx-auto max-w-4xl space-y-6 p-4">{children}</main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-20 flex h-16 items-center justify-around border-t border-border bg-card px-2">
+      <nav className="fixed bottom-0 left-0 right-0 z-20 flex h-16 items-center justify-around border-t border-border bg-card px-1">
         <NavItem to="/" rotulo="Painel" icone={<LayoutDashboard className="size-5" />} />
         <NavItem to="/clientes" rotulo="Clientes" icone={<Users className="size-5" />} />
         <NavItem to="/importar" rotulo="Importar" icone={<FileUp className="size-5" />} />
         <NavItem to="/emprestimos" rotulo="Empréstimos" icone={<Wallet className="size-5" />} />
+        <NavItem to="/repasses" rotulo="Repasses" icone={<ArrowLeftRight className="size-5" />} />
         <NavItem to="/socios" rotulo="Sócios" icone={<Handshake className="size-5" />} />
         <NavItem to="/formalizacao" rotulo="Formalização" aviso={revisar.data ?? 0} icone={<FileSignature className="size-5" />} />
       </nav>
@@ -84,7 +85,7 @@ function NavItem({
   icone,
   aviso = 0,
 }: {
-  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao" | "/socios";
+  to: "/" | "/clientes" | "/emprestimos" | "/importar" | "/formalizacao" | "/socios" | "/repasses";
   rotulo: string;
   icone: ReactNode;
   aviso?: number;

@@ -50,6 +50,13 @@
       "when": 1794514905246,
       "tag": "0006_socio_le_proprio_convite",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794671910895,
+      "tag": "0007_repasses",
+      "breakpoints": true
     }
   ]
 }
