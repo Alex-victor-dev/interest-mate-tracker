@@ -39,8 +39,8 @@ function ClientesPage() {
   const salvarEdicao = async () => {
     if (!editando) return;
     const cpf = editando.cpf.replace(/\D/g, "");
-    if (!editando.nome.trim()) return toast.error("Informe o nome.");
-    if (cpf && cpf.length !== 11) return toast.error("CPF precisa ter 11 números.");
+    if (!editando.nome.trim()) { toast.error("Informe o nome."); return; }
+    if (cpf && cpf.length !== 11) { toast.error("CPF precisa ter 11 números."); return; }
     setSalvando(true);
     try {
       await salvarCliente({ ...editando, nome: editando.nome.trim(), cpf });
