@@ -51,11 +51,11 @@ function RepassesPage() {
 
   const salvar = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (f.intermediario.trim().length < 2) return toast.error("Informe quem pegou o dinheiro.");
-    if (num(f.valor) <= 0 || num(f.taxa) <= 0) return toast.error("Informe valor e juros.");
+    if (f.intermediario.trim().length < 2) { toast.error("Informe quem pegou o dinheiro."); return; }
+    if (num(f.valor) <= 0 || num(f.taxa) <= 0) { toast.error("Informe valor e juros."); return; }
     const dia = Math.round(num(f.dia));
-    if (dia < 1 || dia > 31) return toast.error("Dia de vencimento entre 1 e 31.");
-    if (f.socio_id && num(f.taxa_socio) > num(f.taxa)) return toast.error("A parte do sócio não pode passar do juros total.");
+    if (dia < 1 || dia > 31) { toast.error("Dia de vencimento entre 1 e 31."); return; }
+    if (f.socio_id && num(f.taxa_socio) > num(f.taxa)) { toast.error("A parte do sócio não pode passar do juros total."); return; }
     try {
       await criarRepasse({
         intermediario: f.intermediario, telefone: f.telefone, cliente_final: f.cliente_final, valor: num(f.valor), taxa: num(f.taxa),
