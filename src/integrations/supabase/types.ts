@@ -422,6 +422,45 @@ export type Database = {
           },
         ]
       }
+      socio_capital_origem: {
+        Row: {
+          emprestimo_id: string
+          id: string
+          socio_id: string
+          taxa_socio: number
+          user_id: string
+        }
+        Insert: {
+          emprestimo_id: string
+          id?: string
+          socio_id: string
+          taxa_socio: number
+          user_id: string
+        }
+        Update: {
+          emprestimo_id?: string
+          id?: string
+          socio_id?: string
+          taxa_socio?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "socio_capital_origem_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "socio_capital_origem_socio_id_fkey"
+            columns: ["socio_id"]
+            isOneToOne: false
+            referencedRelation: "socios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       socios: {
         Row: {
           convite_token: string

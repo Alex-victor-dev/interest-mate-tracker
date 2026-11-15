@@ -57,6 +57,13 @@
       "when": 1794671910895,
       "tag": "0007_repasses",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794704696673,
+      "tag": "0008_origem_capital_painel_socio",
+      "breakpoints": true
     }
   ]
 }
