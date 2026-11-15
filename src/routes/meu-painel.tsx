@@ -1,11 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Copy, MessageCircle } from "lucide-react";
+import { toast } from "sonner";
 
 import { Carregando } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
 import { useProtegido } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { brl, dataBR } from "@/lib/finance";
+import { lembreteSocio } from "@/lib/lembretes";
 import { painelSocio } from "@/lib/socio.functions";
 
 export const Route = createFileRoute("/meu-painel")({
@@ -28,7 +32,8 @@ function MeuPainel() {
   const q = useQuery({ queryKey: ["painel-socio"], queryFn: () => buscar(), enabled: !!session, refetchInterval: 60000 });
   if (carregando || !session || q.isLoading) return <Carregando />;
   if (q.error) return <p className="p-6 text-center text-xs text-destructive">Não foi possível carregar o painel.</p>;
-  const d = q.data!;
+  const d = q.data;
+  if (!d) return <Carregando />;
   const ativos = d.linhas.filter((l) => l.status === "ativo");
   const capital = ativos.reduce((t, l) => t + l.valor, 0);
   const mes = ativos.reduce((t, l) => t + l.juros_socio_mes, 0);
@@ -65,12 +70,15 @@ function MeuPainel() {
             {d.linhas.length === 0 && (
               <p className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">Nenhum empréstimo com o seu capital ainda.</p>
             )}
-            {[...d.linhas].sort((a, b) => Number(b.atrasado) - Number(a.atrasado)).map((l) => (
+            {[...d.linhas].sort((a, b) => Number(b.atrasado) - Number(a.atrasado)).map((l) => {
+              const aviso = lembreteSocio({ cliente: l.cliente, responsavel: l.responsavel_nome, telefoneResponsavel: l.responsavel_telefone, ativo: l.status === "ativo" && l.atrasado, diasAtraso: l.dias_atraso });
+              return (
               <div key={l.id} className={`rounded-xl border bg-card p-4 ${l.atrasado ? "border-destructive" : "border-border"}`}>
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-sm font-medium">{l.cliente}</p>
                     <p className="text-[11px] text-muted-foreground">{dataBR(l.data_emprestimo)} · vence dia {l.dia_vencimento}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Responsável: {l.responsavel_nome}</p>
                   </div>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${l.status === "quitado" ? "bg-muted text-muted-foreground" : l.atrasado ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>
                     {l.status === "quitado" ? "Quitado" : l.atrasado ? `Atrasado ${l.dias_atraso}d` : "Em dia"}
@@ -81,8 +89,26 @@ function MeuPainel() {
                   <div><p className="text-muted-foreground">Sua taxa</p><p className="font-semibold">{l.taxa_socio}% ao mês</p></div>
                   <div><p className="text-muted-foreground">Sua parte/mês</p><p className="font-semibold">{brl(l.juros_socio_mes)}</p></div>
                 </div>
+                {aviso && (
+                  <div className="mt-4 border-t border-border pt-3">
+                    {aviso.link ? (
+                      <Button asChild variant="outline" size="sm" className="w-full whitespace-normal text-success">
+                        <a href={aviso.link} target="_blank" rel="noreferrer"><MessageCircle /> Perguntar ao responsável</a>
+                      </Button>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-[11px] text-muted-foreground">Responsável sem WhatsApp cadastrado.</p>
+                        <Button variant="outline" size="sm" onClick={async () => {
+                          try { await navigator.clipboard.writeText(aviso.mensagem); toast.success("Mensagem copiada."); }
+                          catch { toast.error("Não foi possível copiar a mensagem."); }
+                        }}><Copy /> Copiar mensagem</Button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </>
         )}
       </main>
