@@ -30,12 +30,12 @@ export function CapitalDisponivelSocio({ vinculos }: { vinculos: { id: string; c
     ev.preventDefault();
     const v = vinculos.find((x) => x.id === vinculo);
     const n = Number(valor.replace(/\./g, "").replace(",", "."));
-    if (!v) return toast.error("Escolha o responsável.");
-    if (!(n > 0)) return toast.error("Informe um valor válido.");
-    if (!data) return toast.error("Informe a data.");
+    if (!v) { toast.error("Escolha o responsável."); return; }
+    if (!(n > 0)) { toast.error("Informe um valor válido."); return; }
+    if (!data) { toast.error("Informe a data."); return; }
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("capital_disponivel").insert({ socio_id: v.id, credor_user_id: v.credor_user_id, socio_user_id: u.user!.id, valor: n, data_disponivel: data, observacao: obs.trim() || null });
-    if (error) return toast.error("Não foi possível salvar.");
+    if (error) { toast.error("Não foi possível salvar."); return; }
     setValor(""); setObs("");
     toast.success("Capital informado ao responsável.");
     qc.invalidateQueries({ queryKey: ["capital-disponivel-socio"] });
