@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Copy, FileUp, MessageCircle } from "lucide-react";
+import { ArrowRight, Copy, FileUp, MessageCircle, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -7,6 +7,7 @@ import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { PedidosEmprestimo } from "@/components/PedidosEmprestimo";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { RelatorioMes } from "@/components/RelatorioMes";
+import { Button } from "@/components/ui/button";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, usePerfilCredor, useSincronizacao } from "@/hooks/useDados";
 import { brl, dataBR, hojeISO, mesAtual, nomeMes, resumoJurosMes, somaMeses, statusCobranca, valorComAtraso, type Cobranca } from "@/lib/finance";
@@ -145,6 +146,13 @@ function Painel() {
           </div>
         ))}
       </div>
+
+      <Button asChild variant="outline" className="h-auto w-full justify-between gap-3 whitespace-normal py-3">
+        <Link to="/previsao">
+          <span className="flex items-center gap-2"><TrendingUp className="size-4 text-success" /> Previsão mensal: todos pagando</span>
+          <ArrowRight className="size-4" />
+        </Link>
+      </Button>
 
       <PedidosEmprestimo userId={session.user.id} />
 
