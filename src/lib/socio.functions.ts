@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { dividirCapitalSocio, origemCapitalSchema } from "@/lib/capitalSocio";
 
 /** Pessoa logada aceita o convite de sócio pelo link do credor. */
 export const aceitarConvite = createServerFn({ method: "POST" })
@@ -40,6 +41,11 @@ export type LinhaSocio = {
   recebido_socio: number;
   responsavel_nome: string;
   responsavel_telefone: string | null;
+  origem_socio_id: string | null;
+  origem_socio_nome: string | null;
+  origem_taxa: number;
+  juros_origem_mes: number;
+  juros_seus_mes: number;
 };
 
 /** Painel do sócio: só os empréstimos feitos com o dinheiro dele (nome do cliente e valores). */
@@ -58,12 +64,15 @@ export const painelSocio = createServerFn({ method: "GET" })
       .order("data_emprestimo", { ascending: false });
     const lista = emps ?? [];
     const ids = lista.map((e) => e.id);
-    const [{ data: clientes }, { data: cobs }, { data: responsaveis, error: erroContatos }] = await Promise.all([
+    const [{ data: clientes }, { data: cobs }, { data: responsaveis, error: erroContatos }, { data: origens, error: erroOrigens }, { data: meusSocios }] = await Promise.all([
       db.from("clientes").select("id, nome").in("id", lista.map((e) => e.cliente_id).concat("00000000-0000-0000-0000-000000000000")),
       db.from("cobrancas_juros").select("emprestimo_id, data_vencimento, data_pagamento, valor_pago").in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
       db.from("credor_perfil").select("user_id, nome, telefone").in("user_id", [...new Set(socios.map((s) => s.user_id))]),
+      db.from("socio_capital_origem").select("emprestimo_id, socio_id, taxa_socio").eq("user_id", context.userId).in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
+      context.supabase.from("socios").select("id, nome").eq("user_id", context.userId),
     ]);
     if (erroContatos) throw new Error("Não foi possível carregar o contato dos responsáveis.");
+    if (erroOrigens) throw new Error("Não foi possível carregar a origem do capital.");
     const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
     const linhas: LinhaSocio[] = lista.map((e) => {
       const valor = Number(e.valor_principal);
@@ -76,6 +85,9 @@ export const painelSocio = createServerFn({ method: "GET" })
       const jurosSocio = Math.round(valor * (taxaSocio / 100) * 100) / 100;
       const vinculo = socios.find((s) => s.id === e.socio_id);
       const responsavel = responsaveis?.find((r) => r.user_id === vinculo?.user_id);
+      const origem = origens?.find((o) => o.emprestimo_id === e.id);
+      const taxaOrigem = Math.min(Number(origem?.taxa_socio ?? 0), taxaSocio);
+      const divisao = dividirCapitalSocio(valor, taxaSocio, taxaOrigem, !!origem);
       return {
         id: e.id,
         cliente: clientes?.find((c) => c.id === e.cliente_id)?.nome ?? "—",
@@ -91,7 +103,33 @@ export const painelSocio = createServerFn({ method: "GET" })
         recebido_socio: Math.round(pagas * jurosSocio * 100) / 100,
         responsavel_nome: responsavel?.nome ?? "Responsável",
         responsavel_telefone: responsavel?.telefone ?? null,
+        origem_socio_id: origem?.socio_id ?? null,
+        origem_socio_nome: meusSocios?.find((s) => s.id === origem?.socio_id)?.nome ?? null,
+        origem_taxa: taxaOrigem,
+        juros_origem_mes: divisao.socio,
+        juros_seus_mes: divisao.seu,
       };
     });
     return { socio: true as const, nome: primeiroSocio.nome, linhas };
+  });
+
+export const salvarOrigemCapital = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(origemCapitalSchema)
+  .handler(async ({ data, context }) => {
+    const { data: vinculos, error: erroVinculos } = await context.supabase.from("socios").select("id").eq("socio_user_id", context.userId);
+    if (erroVinculos || !vinculos?.length) throw new Error("Você não tem acesso a esse empréstimo.");
+    if (data.socio_id) {
+      const { data: dono } = await context.supabase.from("socios").select("id").eq("id", data.socio_id).eq("user_id", context.userId).maybeSingle();
+      if (!dono) throw new Error("Escolha um sócio do seu cadastro.");
+    }
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: emp } = await db.from("emprestimos").select("id, valor_principal, taxa_socio, taxa_juros_mensal").eq("id", data.emprestimo_id).in("socio_id", vinculos.map((s) => s.id)).maybeSingle();
+    if (!emp) throw new Error("Você não tem acesso a esse empréstimo.");
+    dividirCapitalSocio(Number(emp.valor_principal), Math.min(Number(emp.taxa_socio ?? 0), Number(emp.taxa_juros_mensal)), data.taxa_socio, !!data.socio_id);
+    const resultado = data.socio_id
+      ? await db.from("socio_capital_origem").upsert({ user_id: context.userId, ...data, socio_id: data.socio_id }, { onConflict: "user_id,emprestimo_id" })
+      : await db.from("socio_capital_origem").delete().eq("user_id", context.userId).eq("emprestimo_id", data.emprestimo_id);
+    if (resultado.error) throw new Error("Não foi possível salvar a origem do capital.");
+    return { ok: true };
   });
