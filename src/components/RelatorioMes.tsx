@@ -6,6 +6,7 @@ import {
   dataBR,
   jurosMensal,
   mesAtual,
+  resumoJurosMes,
   statusCobranca,
   type Cliente,
   type Cobranca,
@@ -29,9 +30,8 @@ export function RelatorioMes({ clientes, emprestimos, cobrancas }: Props) {
       ? (clientes.find((c) => c.id === emprestimos.find((e) => e.id === id)!.cliente_id)?.nome ?? "—")
       : "—";
 
-  const recebidoMes = cobrancas
-    .filter((c) => c.data_pagamento?.startsWith(mes.slice(0, 7)))
-    .reduce((s, c) => s + (c.valor_pago ?? 0), 0);
+  const jurosMes = resumoJurosMes(cobrancas, mes);
+  const recebidoMes = jurosMes.recebido;
   const previstoMes = cobrancas
     .filter((c) => c.mes_referencia === mes)
     .reduce((s, c) => s + c.valor_previsto, 0);
@@ -47,6 +47,7 @@ export function RelatorioMes({ clientes, emprestimos, cobrancas }: Props) {
   const linhas = [
     { rotulo: "Juros recebidos no mês", valor: brl(recebidoMes), cor: "text-success" },
     { rotulo: "Juros previstos no mês", valor: brl(previstoMes) },
+    { rotulo: "Total de juros do mês", valor: brl(jurosMes.total) },
     { rotulo: "Em atraso", valor: brl(totalAtraso), cor: "text-destructive" },
     { rotulo: "Clientes em atraso", valor: String(clientesEmAtraso), cor: "text-destructive" },
     { rotulo: "Principal quitado no mês", valor: brl(quitadoMes) },
