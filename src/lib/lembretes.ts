@@ -45,3 +45,17 @@ export const mensagemLembrete = (input: {
 
 export const linkLembrete = (telefone: string, mensagem: string) =>
   `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`;
+
+/** Lembrete do investidor ao credor responsável, nunca ao cliente final. */
+export const lembreteSocio = (input: {
+  cliente: string;
+  responsavel: string;
+  telefoneResponsavel: string | null;
+  ativo: boolean;
+  diasAtraso: number;
+}) => {
+  if (!input.ativo || input.diasAtraso <= 0) return null;
+  const mensagem = `Olá, ${input.responsavel || "responsável"}! No meu painel de sócio, o pagamento de ${input.cliente} está atrasado há ${input.diasAtraso} dia${input.diasAtraso === 1 ? "" : "s"}. Você tem uma previsão de quando esse cliente vai pagar? Se já pagou, pode atualizar o registro no sistema? Obrigado!`;
+  const telefone = telefoneWhatsApp(input.telefoneResponsavel);
+  return { mensagem, link: telefone ? linkLembrete(telefone, mensagem) : null };
+};

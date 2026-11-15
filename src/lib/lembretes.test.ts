@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasParaLembrete, mensagemLembrete, telefoneWhatsApp } from "./lembretes";
+import { diasParaLembrete, lembreteSocio, mensagemLembrete, telefoneWhatsApp } from "./lembretes";
 
 describe("lembretes", () => {
   it("avisa no dia do vencimento", () => expect(diasParaLembrete("2026-11-12", "2026-11-12")).toBe(0));
@@ -49,5 +49,22 @@ describe("lembretes", () => {
     const m = mensagemLembrete({ nome: "Ana", dias: -3, vencimento: "2026-11-09", juros: 300, principal: 1000 });
     expect(m).toContain("Pague os juros de");
     expect(m).not.toContain("encerrar de vez");
+  });
+});
+
+describe("lembrete do sócio ao responsável", () => {
+  const input = { cliente: "Cliente exemplo", responsavel: "Credor exemplo", telefoneResponsavel: "(71) 99999-8888", ativo: true, diasAtraso: 3 };
+  it("envia para o telefone do responsável", () => {
+    const aviso = lembreteSocio(input);
+    expect(aviso?.link ? new URL(aviso.link).pathname : null).toBe("/5571999998888");
+  });
+  it("não oferece lembrete para empréstimo quitado", () => {
+    expect(lembreteSocio({ ...input, ativo: false })).toBeNull();
+  });
+  it("não oferece lembrete para pagamento em dia", () => {
+    expect(lembreteSocio({ ...input, diasAtraso: 0 })).toBeNull();
+  });
+  it("sem contato válido não gera link para um destinatário errado", () => {
+    expect(lembreteSocio({ ...input, telefoneResponsavel: null })?.link).toBeNull();
   });
 });
