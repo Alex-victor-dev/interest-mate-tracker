@@ -121,6 +121,17 @@ export const statusCobranca = (c: Cobranca, hoje = hojeISO()): Cobranca["status"
   return c.data_vencimento < hoje ? "atrasado" : "pendente";
 };
 
+/** Recebido pela data de pagamento + cobranças do mês ainda não pagas, sem duplicar. */
+export const resumoJurosMes = (cobrancas: Cobranca[], mes = mesAtual()) => {
+  const recebido = cobrancas
+    .filter((c) => c.data_pagamento?.startsWith(mes.slice(0, 7)))
+    .reduce((s, c) => s + (c.valor_pago ?? 0), 0);
+  const aReceber = cobrancas
+    .filter((c) => c.mes_referencia === mes && statusCobranca(c) !== "pago")
+    .reduce((s, c) => s + c.valor_previsto, 0);
+  return { recebido, aReceber, total: Math.round((recebido + aReceber) * 100) / 100 };
+};
+
 export const rotuloStatus: Record<Cobranca["status"], string> = {
   pendente: "Pendente",
   pago: "Pago",

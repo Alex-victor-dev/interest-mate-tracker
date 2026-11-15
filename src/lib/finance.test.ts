@@ -5,6 +5,7 @@ import {
   mesLimiteCobranca,
   mesesDevidos,
   primeiroMes,
+  resumoJurosMes,
   vencimentoDoMes,
   type Cobranca,
   type Emprestimo,
@@ -36,6 +37,24 @@ const cobranca = (p: Partial<Cobranca> = {}): Cobranca => ({
 });
 
 describe("cobranças mensais de juros", () => {
+  it("total do mês soma recebido e a receber sem contar duas vezes a cobrança paga", () => {
+    const cobs = [
+      cobranca({ id: "paga", valor_pago: 320, data_pagamento: "2026-12-10", status: "pago" }),
+      cobranca({ id: "aberta" }),
+      cobranca({ id: "atrasada", mes_referencia: "2026-11-01", data_vencimento: "2026-11-09" }),
+      cobranca({ id: "futura", mes_referencia: "2027-01-01", data_vencimento: "2027-01-09" }),
+    ];
+    expect(resumoJurosMes(cobs, "2026-12-01")).toEqual({ recebido: 320, aReceber: 300, total: 620 });
+  });
+
+  it("inclui juros de outro mês recebidos neste mês, mas não pagamentos de outro mês", () => {
+    const cobs = [
+      cobranca({ mes_referencia: "2026-11-01", valor_pago: 300, data_pagamento: "2026-12-02" }),
+      cobranca({ id: "antecipada", valor_pago: 300, data_pagamento: "2026-11-30" }),
+    ];
+    expect(resumoJurosMes(cobs, "2026-12-01")).toEqual({ recebido: 300, aReceber: 0, total: 300 });
+  });
+
   it("primeiro juros vence no dia 9 do mês seguinte quando o empréstimo é feito no dia 9", () => {
     const e = emprestimo({ data_emprestimo: "2026-11-09", dia_vencimento: 9 });
     expect(primeiroMes(e)).toBe("2026-12-01");
