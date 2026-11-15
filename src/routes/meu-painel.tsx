@@ -1,16 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, MessageCircle } from "lucide-react";
+import { Copy, MessageCircle, Pencil } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Carregando } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { OrigemCapitalDialog } from "@/components/OrigemCapitalDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { brl, dataBR } from "@/lib/finance";
 import { lembreteSocio } from "@/lib/lembretes";
-import { painelSocio } from "@/lib/socio.functions";
+import { painelSocio, type LinhaSocio } from "@/lib/socio.functions";
 
 export const Route = createFileRoute("/meu-painel")({
   head: () => ({
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/meu-painel")({
 function MeuPainel() {
   const { session, carregando } = useProtegido();
   const buscar = useServerFn(painelSocio);
+  const [editando, setEditando] = useState<LinhaSocio | null>(null);
   const q = useQuery({ queryKey: ["painel-socio"], queryFn: () => buscar(), enabled: !!session, refetchInterval: 60000 });
   if (carregando || !session || q.isLoading) return <Carregando />;
   if (q.error) return <p className="p-6 text-center text-xs text-destructive">Não foi possível carregar o painel.</p>;
@@ -36,7 +39,9 @@ function MeuPainel() {
   if (!d) return <Carregando />;
   const ativos = d.linhas.filter((l) => l.status === "ativo");
   const capital = ativos.reduce((t, l) => t + l.valor, 0);
-  const mes = ativos.reduce((t, l) => t + l.juros_socio_mes, 0);
+  const mes = ativos.reduce((t, l) => t + l.juros_seus_mes, 0);
+  const capitalSocios = ativos.filter((l) => l.origem_socio_id).reduce((t, l) => t + l.valor, 0);
+  const jurosSocios = ativos.reduce((t, l) => t + l.juros_origem_mes, 0);
   const recebido = d.linhas.reduce((t, l) => t + l.recebido_socio, 0);
   const atrasados = ativos.filter((l) => l.atrasado);
 
@@ -67,6 +72,7 @@ function MeuPainel() {
               <Card rotulo="Já recebido (estimado)" valor={brl(recebido)} cor="text-success" />
               <Card rotulo="Em atraso" valor={String(atrasados.length)} cor={atrasados.length ? "text-destructive" : ""} />
             </div>
+            <p className="text-xs text-muted-foreground">Capital seu: {brl(capital - capitalSocios)} · Capital dos seus sócios: {brl(capitalSocios)}<br />Parte dos seus sócios por mês: {brl(jurosSocios)}</p>
             {d.linhas.length === 0 && (
               <p className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">Nenhum empréstimo com o seu capital ainda.</p>
             )}
@@ -87,7 +93,12 @@ function MeuPainel() {
                 <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div><p className="text-muted-foreground">Valor</p><p className="font-semibold">{brl(l.valor)}</p></div>
                   <div><p className="text-muted-foreground">Sua taxa</p><p className="font-semibold">{l.taxa_socio}% ao mês</p></div>
-                  <div><p className="text-muted-foreground">Sua parte/mês</p><p className="font-semibold">{brl(l.juros_socio_mes)}</p></div>
+                  <div><p className="text-muted-foreground">Recebido/mês</p><p className="font-semibold">{brl(l.juros_socio_mes)}</p></div>
+                </div>
+                <div className="mt-3 space-y-2 border-t border-border pt-3">
+                  <p className="text-xs text-muted-foreground">Capital de: {l.origem_socio_nome ?? "Você"}</p>
+                  {l.origem_socio_id && <p className="text-xs">Seu sócio: {brl(l.juros_origem_mes)}/mês ({l.origem_taxa}%) · Você: {brl(l.juros_seus_mes)}/mês</p>}
+                  <Button variant="outline" size="sm" onClick={() => setEditando(l)}><Pencil /> {l.origem_socio_id ? "Editar divisão" : "Vincular meu sócio"}</Button>
                 </div>
                 {aviso && (
                   <div className="mt-4 border-t border-border pt-3">
@@ -112,6 +123,7 @@ function MeuPainel() {
           </>
         )}
       </main>
+      {editando && <OrigemCapitalDialog linha={editando} fechar={() => setEditando(null)} />}
     </div>
   );
 }
