@@ -15,3 +15,4 @@
 - [x] Relatório do mês e planilha (CSV)
 
 - [x] Sócios: link de convite, capital por empréstimo, divisão de juros, painel do sócio
+- [x] Previsão mensal com todos pagando: total, sua parte e sócios; cálculos testados e tela conferida com conta conectada no computador e celular

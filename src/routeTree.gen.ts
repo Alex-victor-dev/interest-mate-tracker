@@ -16,6 +16,7 @@ import { Route as EmprestimosRouteImport } from './routes/emprestimos'
 import { Route as FormalizacaoRouteImport } from './routes/formalizacao'
 import { Route as ImportarRouteImport } from './routes/importar'
 import { Route as MeuPainelRouteImport } from './routes/meu-painel'
+import { Route as PrevisaoRouteImport } from './routes/previsao'
 import { Route as RepassesRouteImport } from './routes/repasses'
 import { Route as SociosRouteImport } from './routes/socios'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
@@ -57,6 +58,11 @@ const MeuPainelRoute = MeuPainelRouteImport.update({
   path: '/meu-painel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrevisaoRoute = PrevisaoRouteImport.update({
+  id: '/previsao',
+  path: '/previsao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RepassesRoute = RepassesRouteImport.update({
   id: '/repasses',
   path: '/repasses',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
   '/meu-painel': typeof MeuPainelRoute
+  '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
   '/socios': typeof SociosRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
   '/meu-painel': typeof MeuPainelRoute
+  '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
   '/socios': typeof SociosRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
   '/meu-painel': typeof MeuPainelRoute
+  '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
   '/socios': typeof SociosRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/formalizacao'
     | '/importar'
     | '/meu-painel'
+    | '/previsao'
     | '/repasses'
     | '/socios'
     | '/convite/$token'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/formalizacao'
     | '/importar'
     | '/meu-painel'
+    | '/previsao'
     | '/repasses'
     | '/socios'
     | '/convite/$token'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/formalizacao'
     | '/importar'
     | '/meu-painel'
+    | '/previsao'
     | '/repasses'
     | '/socios'
     | '/convite/$token'
@@ -179,6 +191,7 @@ export interface RootRouteChildren {
   FormalizacaoRoute: typeof FormalizacaoRoute
   ImportarRoute: typeof ImportarRoute
   MeuPainelRoute: typeof MeuPainelRoute
+  PrevisaoRoute: typeof PrevisaoRoute
   RepassesRoute: typeof RepassesRoute
   SociosRoute: typeof SociosRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
@@ -237,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeuPainelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/previsao': {
+      id: '/previsao'
+      path: '/previsao'
+      fullPath: '/previsao'
+      preLoaderRoute: typeof PrevisaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/repasses': {
       id: '/repasses'
       path: '/repasses'
@@ -283,6 +303,7 @@ const rootRouteChildren: RootRouteChildren = {
   FormalizacaoRoute: FormalizacaoRoute,
   ImportarRoute: ImportarRoute,
   MeuPainelRoute: MeuPainelRoute,
+  PrevisaoRoute: PrevisaoRoute,
   RepassesRoute: RepassesRoute,
   SociosRoute: SociosRoute,
   ConviteTokenRoute: ConviteTokenRoute,

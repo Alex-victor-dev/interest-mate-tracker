@@ -192,3 +192,14 @@ export const divisaoJuros = (
   const socio = Math.round(Number(e.valor_principal) * (taxa / 100) * 100) / 100;
   return { total, socio, credor: Math.round((total - socio) * 100) / 100 };
 };
+
+/** Cenário recorrente: todos os contratos ativos pagam um juros mensal, sem atraso ou quitação. */
+export const previsaoMensal = (emprestimos: Emprestimo[]) => {
+  const itens = emprestimos
+    .filter((e) => e.status === "ativo")
+    .map((emprestimo) => ({ emprestimo, ...divisaoJuros(emprestimo) }))
+    .sort((a, b) => a.emprestimo.dia_vencimento - b.emprestimo.dia_vencimento);
+  const centavos = (campo: "total" | "credor" | "socio") =>
+    itens.reduce((s, item) => s + Math.round(item[campo] * 100), 0) / 100;
+  return { itens, total: centavos("total"), credor: centavos("credor"), socio: centavos("socio") };
+};

@@ -5,6 +5,7 @@ import {
   mesLimiteCobranca,
   mesesDevidos,
   primeiroMes,
+  previsaoMensal,
   resumoJurosMes,
   vencimentoDoMes,
   type Cobranca,
@@ -116,5 +117,25 @@ describe("divisaoJuros", () => {
   });
   it("parte do sócio nunca passa da taxa total", () => {
     expect(divisaoJuros({ valor_principal: 1000, taxa_juros_mensal: 30, socio_id: "s", taxa_socio: 50 }).socio).toBe(300);
+  });
+});
+
+describe("previsão mensal com todos pagando", () => {
+  it("R$ 1.000 a 30% com sócio a 10% prevê 300 no total, 200 seus e 100 do sócio", () => {
+    const p = previsaoMensal([emprestimo({ socio_id: "s", taxa_socio: 10 })]);
+    expect({ total: p.total, credor: p.credor, socio: p.socio }).toEqual({ total: 300, credor: 200, socio: 100 });
+  });
+  it("soma uma mensalidade por contrato ativo e não inclui empréstimo quitado", () => {
+    const p = previsaoMensal([
+      emprestimo({ juros_diario: 20 }),
+      emprestimo({ id: "e2", valor_principal: 2000, taxa_juros_mensal: 10 }),
+      emprestimo({ id: "e3", status: "quitado", data_quitacao: "2026-11-12" }),
+    ]);
+    expect(p.total).toBe(500);
+    expect(p.credor).toBe(500);
+    expect(p.itens).toHaveLength(2);
+  });
+  it("sem contratos ativos a previsão é zero", () => {
+    expect(previsaoMensal([])).toEqual({ itens: [], total: 0, credor: 0, socio: 0 });
   });
 });
