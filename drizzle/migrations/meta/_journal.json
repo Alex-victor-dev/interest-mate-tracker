@@ -64,6 +64,13 @@
       "when": 1794704696673,
       "tag": "0008_origem_capital_painel_socio",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794765294621,
+      "tag": "0009_capital_disponivel",
+      "breakpoints": true
     }
   ]
 }

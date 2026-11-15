@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
+import { CapitalDisponivelCredor } from "@/components/CapitalDisponivel";
 import { PedidosEmprestimo } from "@/components/PedidosEmprestimo";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { RelatorioMes } from "@/components/RelatorioMes";
@@ -154,6 +155,7 @@ function Painel() {
         </Link>
       </Button>
 
+      <CapitalDisponivelCredor />
       <PedidosEmprestimo userId={session.user.id} />
 
       <section>
