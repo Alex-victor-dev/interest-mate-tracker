@@ -16,4 +16,4 @@
 
 - [x] Sócios: link de convite, capital por empréstimo, divisão de juros, painel do sócio
 - [x] Previsão mensal com todos pagando: total, sua parte e sócios; cálculos testados e tela conferida com conta conectada no computador e celular
-- [ ] Lembrete manual do sócio ao responsável por pagamento atrasado; validar destinatário e tela
+- [x] Lembrete manual do sócio ao responsável: destinatário e condições testados; painel autenticado conferido (sem atrasos atuais para abrir um lembrete real)
