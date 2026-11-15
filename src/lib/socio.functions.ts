@@ -46,6 +46,7 @@ export type LinhaSocio = {
   origem_taxa: number;
   juros_origem_mes: number;
   juros_seus_mes: number;
+  repassado: boolean;
 };
 
 /** Painel do sócio: só os empréstimos feitos com o dinheiro dele (nome do cliente e valores). */
@@ -62,7 +63,19 @@ export const painelSocio = createServerFn({ method: "GET" })
       .select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status")
       .in("socio_id", socios.map((s) => s.id))
       .order("data_emprestimo", { ascending: false });
-    const lista = emps ?? [];
+    // Capital repassado: o credor vinculou este sócio como origem de um empréstimo que ele recebe de outro responsável.
+    const ids_vinculos = socios.map((s) => s.id);
+    const { data: repassadas } = await db.from("socio_capital_origem").select("emprestimo_id, socio_id, taxa_socio").in("socio_id", ids_vinculos);
+    const viaRepasse = new Map((repassadas ?? []).map((r) => [r.emprestimo_id, r]));
+    const diretos = emps ?? [];
+    const faltantes = [...viaRepasse.keys()].filter((id) => !diretos.some((e) => e.id === id));
+    const { data: empsRepasse } = faltantes.length
+      ? await db.from("emprestimos").select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status").in("id", faltantes)
+      : { data: [] };
+    const lista = [...diretos, ...(empsRepasse ?? []).map((e) => {
+      const r = viaRepasse.get(e.id)!;
+      return { ...e, socio_id: r.socio_id, taxa_socio: Math.min(Number(r.taxa_socio), Number(e.taxa_socio) || 0), repassado: true };
+    })];
     const ids = lista.map((e) => e.id);
     const [{ data: clientes }, { data: cobs }, { data: responsaveis, error: erroContatos }, { data: origens, error: erroOrigens }, { data: meusSocios }] = await Promise.all([
       db.from("clientes").select("id, nome").in("id", lista.map((e) => e.cliente_id).concat("00000000-0000-0000-0000-000000000000")),
@@ -85,7 +98,8 @@ export const painelSocio = createServerFn({ method: "GET" })
       const jurosSocio = Math.round(valor * (taxaSocio / 100) * 100) / 100;
       const vinculo = socios.find((s) => s.id === e.socio_id);
       const responsavel = responsaveis?.find((r) => r.user_id === vinculo?.user_id);
-      const origem = origens?.find((o) => o.emprestimo_id === e.id);
+      const repassado = "repassado" in e;
+      const origem = repassado ? undefined : origens?.find((o) => o.emprestimo_id === e.id);
       const taxaOrigem = Math.min(Number(origem?.taxa_socio ?? 0), taxaSocio);
       const divisao = dividirCapitalSocio(valor, taxaSocio, taxaOrigem, !!origem);
       return {
@@ -108,6 +122,7 @@ export const painelSocio = createServerFn({ method: "GET" })
         origem_taxa: taxaOrigem,
         juros_origem_mes: divisao.socio,
         juros_seus_mes: divisao.seu,
+        repassado,
       };
     });
     return { socio: true as const, nome: primeiroSocio.nome, linhas };
