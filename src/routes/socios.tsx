@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { painelSocio } from "@/lib/socio.functions";
 import { toast } from "sonner";
 
 import { AppShell, Carregando } from "@/components/AppShell";
@@ -31,6 +33,8 @@ function SociosPage() {
   const qc = useQueryClient();
   const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: !!session });
   const emprestimos = useEmprestimos(!!session);
+  const buscarPainel = useServerFn(painelSocio);
+  const painel = useQuery({ queryKey: ["painel-socio"], queryFn: () => buscarPainel(), enabled: !!session });
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
 
@@ -70,9 +74,11 @@ function SociosPage() {
       {(socios.data ?? []).map((s) => {
         const meus = (emprestimos.data ?? []).filter((e) => e.socio_id === s.id);
         const ativos = meus.filter((e) => e.status === "ativo");
-        const capital = ativos.reduce((t, e) => t + e.valor_principal, 0);
-        const parteMes = ativos.reduce((t, e) => t + divisaoJuros(e).socio, 0);
-        const minhaMes = ativos.reduce((t, e) => t + divisaoJuros(e).credor, 0);
+        const repassados = (painel.data?.linhas ?? []).filter((l) => l.status === "ativo" && l.origem_socio_id === s.id);
+        const capitalRepasse = repassados.reduce((t, l) => t + l.valor, 0);
+        const capital = ativos.reduce((t, e) => t + e.valor_principal, 0) + capitalRepasse;
+        const parteMes = ativos.reduce((t, e) => t + divisaoJuros(e).socio, 0) + repassados.reduce((t, l) => t + l.juros_origem_mes, 0);
+        const minhaMes = ativos.reduce((t, e) => t + divisaoJuros(e).credor, 0) + repassados.reduce((t, l) => t + l.juros_seus_mes, 0);
         return (
           <div key={s.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
             <div className="flex items-start justify-between">
@@ -99,6 +105,9 @@ function SociosPage() {
               <div><p className="text-muted-foreground">Parte dele/mês</p><p className="font-semibold">{brl(parteMes)}</p></div>
               <div><p className="text-muted-foreground">Sua parte/mês</p><p className="font-semibold text-success">{brl(minhaMes)}</p></div>
             </div>
+            {capitalRepasse > 0 && (
+              <p className="text-[11px] text-muted-foreground">Inclui {brl(capitalRepasse)} em {repassados.length} empréstimo(s) do Painel do sócio, cobrados por outro responsável.</p>
+            )}
             <button
               onClick={async () => {
                 await navigator.clipboard.writeText(link(s.convite_token));
