@@ -98,7 +98,7 @@ function MeuPainel() {
                 <div className="mt-3 space-y-2 border-t border-border pt-3">
                   <p className="text-xs text-muted-foreground">Capital de: {l.origem_socio_nome ?? "Você"}</p>
                   {l.origem_socio_id && <p className="text-xs">Seu sócio: {brl(l.juros_origem_mes)}/mês ({l.origem_taxa}%) · Você: {brl(l.juros_seus_mes)}/mês</p>}
-                  <Button variant="outline" size="sm" onClick={() => setEditando(l)}><Pencil /> {l.origem_socio_id ? "Editar divisão" : "Vincular meu sócio"}</Button>
+                  {!l.repassado && <Button variant="outline" size="sm" onClick={() => setEditando(l)}><Pencil /> {l.origem_socio_id ? "Editar divisão" : "Vincular meu sócio"}</Button>}
                 </div>
                 {aviso && (
                   <div className="mt-4 border-t border-border pt-3">
