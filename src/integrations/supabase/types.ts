@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      capital_disponivel: {
+        Row: {
+          created_at: string
+          credor_user_id: string
+          data_disponivel: string
+          id: string
+          observacao: string | null
+          socio_id: string
+          socio_user_id: string
+          valor: number
+        }
+        Insert: {
+          created_at?: string
+          credor_user_id: string
+          data_disponivel: string
+          id?: string
+          observacao?: string | null
+          socio_id: string
+          socio_user_id: string
+          valor: number
+        }
+        Update: {
+          created_at?: string
+          credor_user_id?: string
+          data_disponivel?: string
+          id?: string
+          observacao?: string | null
+          socio_id?: string
+          socio_user_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "capital_disponivel_socio_id_fkey"
+            columns: ["socio_id"]
+            isOneToOne: false
+            referencedRelation: "socios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes: {
         Row: {
           cpf: string | null
