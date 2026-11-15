@@ -57,7 +57,7 @@ export const painelSocio = createServerFn({ method: "GET" })
     const { data: socios, error: erroSocios } = await db.from("socios").select("id, nome, user_id").eq("socio_user_id", context.userId);
     if (erroSocios) throw new Error("Não foi possível carregar seus vínculos de sócio.");
     const primeiroSocio = socios?.[0];
-    if (!socios || !primeiroSocio) return { socio: false as const, nome: "", linhas: [] as LinhaSocio[] };
+    if (!socios || !primeiroSocio) return { socio: false as const, nome: "", linhas: [] as LinhaSocio[], vinculos: [] as { id: string; credor_user_id: string; responsavel: string }[] };
     const { data: emps } = await db
       .from("emprestimos")
       .select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status")
@@ -125,7 +125,8 @@ export const painelSocio = createServerFn({ method: "GET" })
         repassado,
       };
     });
-    return { socio: true as const, nome: primeiroSocio.nome, linhas };
+    const vinculos = socios.map((s) => ({ id: s.id, credor_user_id: s.user_id, responsavel: responsaveis?.find((r) => r.user_id === s.user_id)?.nome ?? "Responsável" }));
+    return { socio: true as const, nome: primeiroSocio.nome, linhas, vinculos };
   });
 
 export const salvarOrigemCapital = createServerFn({ method: "POST" })

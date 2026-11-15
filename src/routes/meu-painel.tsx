@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Carregando } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { CapitalDisponivelSocio } from "@/components/CapitalDisponivel";
 import { OrigemCapitalDialog } from "@/components/OrigemCapitalDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,6 +74,7 @@ function MeuPainel() {
               <Card rotulo="Em atraso" valor={String(atrasados.length)} cor={atrasados.length ? "text-destructive" : ""} />
             </div>
             <p className="text-xs text-muted-foreground">Capital seu: {brl(capital - capitalSocios)} · Capital dos seus sócios: {brl(capitalSocios)}<br />Parte dos seus sócios por mês: {brl(jurosSocios)}</p>
+            <CapitalDisponivelSocio vinculos={d.vinculos} />
             {d.linhas.length === 0 && (
               <p className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">Nenhum empréstimo com o seu capital ainda.</p>
             )}
