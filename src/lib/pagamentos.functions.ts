@@ -17,6 +17,10 @@ const registrarSchema = z.object({
   data_pagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   partes: z.array(parte).min(1).max(10),
   chave: z.string().min(8).max(100),
+  /** Dinheiro realmente recebido; precisa bater com a soma das partes que não são desconto. */
+  valor_recebido: z.number().min(0).finite(),
+  /** Credor escolheu explicitamente antecipação/crédito. */
+  escolha_explicita: z.boolean().default(false),
   observacao: z.string().max(500).optional(),
 });
 
@@ -30,6 +34,8 @@ export const registrarPagamentoPartes = createServerFn({ method: "POST" })
       _data: data.data_pagamento,
       _partes: data.partes as unknown as Json,
       _chave: data.chave,
+      _valor_recebido: data.valor_recebido,
+      _escolha_explicita: data.escolha_explicita,
       ...(data.observacao ? { _observacao: data.observacao } : {}),
     });
     if (error) throw new Error(error.message);

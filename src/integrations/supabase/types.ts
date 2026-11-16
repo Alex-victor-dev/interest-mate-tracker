@@ -553,10 +553,12 @@ export type Database = {
           created_at: string
           data_pagamento: string
           emprestimo_id: string
+          escolha_explicita: boolean
           estorno_de: string | null
           id: string
           observacao: string | null
           user_id: string
+          valor_desconto: number
           valor_total: number
         }
         Insert: {
@@ -565,10 +567,12 @@ export type Database = {
           created_at?: string
           data_pagamento: string
           emprestimo_id: string
+          escolha_explicita?: boolean
           estorno_de?: string | null
           id?: string
           observacao?: string | null
           user_id: string
+          valor_desconto?: number
           valor_total: number
         }
         Update: {
@@ -577,10 +581,12 @@ export type Database = {
           created_at?: string
           data_pagamento?: string
           emprestimo_id?: string
+          escolha_explicita?: boolean
           estorno_de?: string | null
           id?: string
           observacao?: string | null
           user_id?: string
+          valor_desconto?: number
           valor_total?: number
         }
         Relationships: [
@@ -763,8 +769,10 @@ export type Database = {
           _cobranca_id: string
           _data: string
           _emprestimo_id: string
+          _escolha_explicita?: boolean
           _observacao?: string
           _partes: Json
+          _valor_recebido: number
         }
         Returns: string
       }
