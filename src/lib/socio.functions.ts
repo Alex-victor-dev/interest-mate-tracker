@@ -1,6 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { divisaoDoPeriodo, jurosPeriodoPagosPorInteiro } from "./baseJuros";
+
+const proximoMes = (hoje: string) => {
+  const [y, m] = hoje.split("-").map(Number);
+  const t = (y ?? 0) * 12 + (m ?? 1);
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}-01`;
+};
+
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { dividirCapitalSocio, origemCapitalSchema } from "@/lib/capitalSocio";
 
@@ -60,26 +68,27 @@ export const painelSocio = createServerFn({ method: "GET" })
     if (!socios || !primeiroSocio) return { socio: false as const, nome: "", linhas: [] as LinhaSocio[], vinculos: [] as { id: string; credor_user_id: string; responsavel: string }[] };
     const { data: emps } = await db
       .from("emprestimos")
-      .select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status")
+      .select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status, base_juros, tipo_participacao_socio")
       .in("socio_id", socios.map((s) => s.id))
       .order("data_emprestimo", { ascending: false });
     // Capital repassado: o credor vinculou este sócio como origem de um empréstimo que ele recebe de outro responsável.
     const ids_vinculos = socios.map((s) => s.id);
-    const { data: repassadas } = await db.from("socio_capital_origem").select("emprestimo_id, socio_id, taxa_socio").in("socio_id", ids_vinculos);
+    const { data: repassadas } = await db.from("socio_capital_origem").select("emprestimo_id, socio_id, taxa_socio, tipo_participacao").in("socio_id", ids_vinculos);
     const viaRepasse = new Map((repassadas ?? []).map((r) => [r.emprestimo_id, r]));
     const diretos = emps ?? [];
     const faltantes = [...viaRepasse.keys()].filter((id) => !diretos.some((e) => e.id === id));
     const { data: empsRepasse } = faltantes.length
-      ? await db.from("emprestimos").select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status").in("id", faltantes)
+      ? await db.from("emprestimos").select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status, base_juros, tipo_participacao_socio").in("id", faltantes)
       : { data: [] };
     const lista = [...diretos, ...(empsRepasse ?? []).map((e) => {
       const r = viaRepasse.get(e.id)!;
-      return { ...e, socio_id: r.socio_id, taxa_socio: Math.min(Number(r.taxa_socio), Number(e.taxa_socio) || 0), repassado: true };
+      return { ...e, socio_id: r.socio_id, taxa_socio: Math.min(Number(r.taxa_socio), Number(e.taxa_socio) || 0), tipo_participacao_socio: r.tipo_participacao, repassado: true };
     })];
     const ids = lista.map((e) => e.id);
-    const [{ data: clientes }, { data: cobs }, { data: responsaveis, error: erroContatos }, { data: origens, error: erroOrigens }, { data: meusSocios }] = await Promise.all([
+    const [{ data: clientes }, { data: cobs }, { data: amortRaw }, { data: responsaveis, error: erroContatos }, { data: origens, error: erroOrigens }, { data: meusSocios }] = await Promise.all([
       db.from("clientes").select("id, nome").in("id", lista.map((e) => e.cliente_id).concat("00000000-0000-0000-0000-000000000000")),
-      db.from("cobrancas_juros").select("emprestimo_id, data_vencimento, data_pagamento, valor_pago").in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
+      db.from("cobrancas_juros").select("emprestimo_id, mes_referencia, valor_previsto, data_vencimento, data_pagamento, valor_pago").in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
+      db.from("pagamento_partes").select("emprestimo_id, valor, mes_referencia").eq("tipo", "principal").in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
       db.from("credor_perfil").select("user_id, nome, telefone").in("user_id", [...new Set(socios.map((s) => s.user_id))]),
       db.from("socio_capital_origem").select("emprestimo_id, socio_id, taxa_socio").eq("user_id", context.userId).in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
       context.supabase.from("socios").select("id, nome").eq("user_id", context.userId),
@@ -94,8 +103,13 @@ export const painelSocio = createServerFn({ method: "GET" })
       const minhas = (cobs ?? []).filter((c) => c.emprestimo_id === e.id);
       const abertas = minhas.filter((c) => !c.data_pagamento && c.data_vencimento < hoje).map((c) => c.data_vencimento).sort();
       const dias = abertas[0] ? Math.round((Date.parse(hoje) - Date.parse(abertas[0])) / 86400000) : 0;
-      const pagas = minhas.filter((c) => c.data_pagamento).length;
-      const jurosSocio = Math.round(valor * (taxaSocio / 100) * 100) / 100;
+      const amort = (amortRaw ?? []).map((a) => ({ ...a, valor: Number(a.valor) }));
+      const base = { id: e.id, valor_principal: valor, taxa_juros_mensal: taxaTotal, base_juros: e.base_juros, socio_id: e.socio_id, taxa_socio: taxaSocio, tipo_participacao_socio: e.tipo_participacao_socio };
+      const jurosSocio = divisaoDoPeriodo(base, amort, proximoMes(hoje)).socio;
+      // Parte do sócio só conta nos períodos com juros pagos por inteiro; atraso fica só com o credor.
+      const recebidoSocio = minhas
+        .filter((c) => jurosPeriodoPagosPorInteiro({ data_pagamento: c.data_pagamento, valor_pago: c.valor_pago === null ? null : Number(c.valor_pago), valor_previsto: Number(c.valor_previsto) }))
+        .reduce((t, c) => t + Math.min(divisaoDoPeriodo(base, amort, c.mes_referencia).socio, Number(c.valor_previsto)), 0);
       const vinculo = socios.find((s) => s.id === e.socio_id);
       const responsavel = responsaveis?.find((r) => r.user_id === vinculo?.user_id);
       const repassado = "repassado" in e;
@@ -114,7 +128,7 @@ export const painelSocio = createServerFn({ method: "GET" })
         status: e.status as "ativo" | "quitado",
         atrasado: e.status === "ativo" && abertas.length > 0,
         dias_atraso: e.status === "ativo" ? dias : 0,
-        recebido_socio: Math.round(pagas * jurosSocio * 100) / 100,
+        recebido_socio: Math.round(recebidoSocio * 100) / 100,
         responsavel_nome: responsavel?.nome ?? "Responsável",
         responsavel_telefone: responsavel?.telefone ?? null,
         origem_socio_id: origem?.socio_id ?? null,
