@@ -28,7 +28,7 @@ describe("base de cálculo dos juros", () => {
   });
   it("exemplo do contrato usa os valores do empréstimo", () => {
     expect(exemploBaseJuros(5000, 10)).toEqual({ amortizado: 4000, restante: 1000, jurosOriginal: 500, jurosSaldo: 100 });
-    expect(textoBaseJuros("saldo_devedor", 5000, 10)).toContain("R$ 100,00");
-    expect(textoBaseJuros("valor_original", 5000, 10)).toContain("R$ 500,00");
+    expect(textoBaseJuros("saldo_devedor", 5000, 10).replace(/\s/g, " ")).toContain("R$ 100,00");
+    expect(textoBaseJuros("valor_original", 5000, 10).replace(/\s/g, " ")).toContain("R$ 500,00");
   });
 });
