@@ -22,6 +22,9 @@ export type Emprestimo = {
   socio_id?: string | null;
   /** Parte da taxa mensal que vai para o sócio, em % do principal. */
   taxa_socio?: number | null;
+  /** Base dos juros do contrato (null = empréstimo antigo, cálculo sobre o valor original). */
+  base_juros?: "valor_original" | "saldo_devedor" | null;
+  amortizacao_habilitada?: boolean;
 };
 
 export type Cobranca = {

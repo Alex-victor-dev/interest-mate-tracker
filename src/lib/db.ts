@@ -1,8 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
+import { jurosDoPeriodo, type Amortizacao } from "./baseJuros";
+
 import {
   hojeISO,
-  jurosMensal,
   mesLimiteCobranca,
   mesRef,
   mesesDevidos,
@@ -89,7 +90,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio, base_juros, amortizacao_habilitada",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;
@@ -100,6 +101,22 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
     juros_diario: Number(e.juros_diario ?? 0),
     taxa_socio: e.taxa_socio === null ? null : Number(e.taxa_socio),
   })) as Emprestimo[];
+};
+
+/** Partes de principal do histórico (amortizações e seus estornos negativos). */
+export const listarAmortizacoes = async (): Promise<Amortizacao[]> => {
+  const { data, error } = await supabase
+    .from("pagamento_partes")
+    .select("emprestimo_id, valor, mes_referencia")
+    .eq("tipo", "principal");
+  if (error) throw error;
+  return (data ?? []).map((a) => ({ ...a, valor: Number(a.valor) }));
+};
+
+/** Liga/desliga a amortização de um empréstimo (só para contratos com base definida). */
+export const definirAmortizacao = async (id: string, habilitada: boolean) => {
+  const { error } = await supabase.from("emprestimos").update({ amortizacao_habilitada: habilitada }).eq("id", id);
+  if (error) throw error;
 };
 
 export const atualizarJurosDiario = async (id: string, valor: number) => {
@@ -155,6 +172,7 @@ export const listarCobrancas = async (): Promise<Cobranca[]> => {
 export const sincronizarCobrancas = async (
   emprestimos: Emprestimo[],
   cobrancas: Cobranca[],
+  amortizacoes: Amortizacao[] = [],
 ) => {
   const uid = await userId();
   const existentes = new Set(cobrancas.map((c) => `${c.emprestimo_id}|${c.mes_referencia}`));
@@ -173,7 +191,7 @@ export const sincronizarCobrancas = async (
           user_id: uid,
           emprestimo_id: e.id,
           mes_referencia: mes,
-          valor_previsto: jurosMensal(e),
+          valor_previsto: jurosDoPeriodo(e, amortizacoes, mes),
           data_vencimento: vencimentoDoMes(mes, e.dia_vencimento),
           status: "pendente",
         })),
@@ -240,11 +258,12 @@ export const quitarEmprestimo = async (input: {
   emprestimo: Emprestimo;
   data_quitacao: string;
   valor_principal_pago: number;
+  amortizacoes?: Amortizacao[];
 }) => {
   const uid = await userId();
   const { emprestimo, data_quitacao } = input;
   const mes = mesRef(data_quitacao);
-  const juros = jurosMensal(emprestimo);
+  const juros = jurosDoPeriodo(emprestimo, input.amortizacoes ?? [], mes);
 
   const { error: erroQuitacao } = await supabase.from("quitacoes").insert({
     user_id: uid,

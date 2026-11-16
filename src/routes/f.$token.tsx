@@ -12,6 +12,7 @@ import {
   obterFormalizacaoPublica,
   salvarProgresso,
 } from "@/lib/formalizacao.functions";
+import { rotuloBaseJuros, textoBaseJuros } from "@/lib/baseJuros";
 import { brl, dataBR } from "@/lib/finance";
 
 export const Route = createFileRoute("/f/$token")({
@@ -156,7 +157,9 @@ function PaginaCliente() {
             <Info r="Pagamento dos juros" v={`Todo dia ${d.diaVencimento}`} />
             <Info r="Data do empréstimo" v={dataBR(d.dataInicio)} />
             <Info r="Vencimento do principal" v={dataBR(d.dataVencimento)} />
+            {d.baseJuros && <Info r="Base de cálculo dos juros" v={rotuloBaseJuros[d.baseJuros]} />}
           </dl>
+          {d.baseJuros && <p className="mt-3 rounded-lg bg-muted p-2 text-[11px]">{textoBaseJuros(d.baseJuros, d.valor, d.taxa)}</p>}
           {d.condicoes && <p className="mt-3 text-xs text-muted-foreground">{d.condicoes}</p>}
           <p className="mt-3 rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">
             Seus dados serão usados apenas para gerar a nota promissória deste empréstimo e ficam guardados com acesso restrito ao credor.

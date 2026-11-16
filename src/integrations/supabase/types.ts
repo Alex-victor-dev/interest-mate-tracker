@@ -359,6 +359,7 @@ export type Database = {
       formalizacoes: {
         Row: {
           anexos: string[]
+          base_juros: string | null
           cliente: Json
           cliente_id: string | null
           condicoes: string | null
@@ -385,6 +386,7 @@ export type Database = {
         }
         Insert: {
           anexos?: string[]
+          base_juros?: string | null
           cliente?: Json
           cliente_id?: string | null
           condicoes?: string | null
@@ -411,6 +413,7 @@ export type Database = {
         }
         Update: {
           anexos?: string[]
+          base_juros?: string | null
           cliente?: Json
           cliente_id?: string | null
           condicoes?: string | null

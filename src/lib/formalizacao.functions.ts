@@ -12,6 +12,7 @@ import {
   type DadosCredor,
   type StatusFormalizacao,
 } from "./formalizacao";
+import type { BaseJuros } from "./baseJuros";
 import { gerarPdfPromissoria, novoToken, pareceAssinado, sha256 } from "./formalizacao.server";
 
 const BUCKET = "documentos";
@@ -72,6 +73,7 @@ export const obterFormalizacaoPublica = createServerFn({ method: "POST" })
       dataVencimento: f.data_vencimento,
       diaVencimento: f.dia_vencimento,
       condicoes: f.condicoes,
+      baseJuros: (f.base_juros ?? null) as BaseJuros | null,
       cliente: (ETAPAS_CLIENTE.includes(status) ? f.cliente : {}) as Partial<DadosCliente>,
       anexos: f.anexos.length,
       pdfUrl,
@@ -147,6 +149,7 @@ export const gerarPromissoria = createServerFn({ method: "POST" })
       dataVencimento: f.data_vencimento,
       diaVencimento: f.dia_vencimento,
       condicoes: f.condicoes,
+      baseJuros: (f.base_juros ?? null) as BaseJuros | null,
       local: f.local_emissao || credor.cidade || "Brasil",
       emissao: new Date().toISOString().slice(0, 10),
       credor,
@@ -209,6 +212,7 @@ export const criarFormalizacao = createServerFn({ method: "POST" })
         condicoes: z.string().max(2000),
         local: z.string().max(120),
         validadeDias: z.number().int().min(1).max(60),
+        baseJuros: z.enum(["valor_original", "saldo_devedor"]),
       })
       .parse(d),
   )
@@ -230,13 +234,14 @@ export const criarFormalizacao = createServerFn({ method: "POST" })
         data_vencimento: data.dataVencimento,
         dia_vencimento: data.diaVencimento,
         condicoes: data.condicoes || null,
+        base_juros: data.baseJuros,
         local_emissao: data.local || credor.cidade,
         credor: { nome: credor.nome, cpf: credor.cpf, rg: credor.rg, endereco: credor.endereco, cidade: credor.cidade, telefone: credor.telefone, email: credor.email },
       })
       .select("id")
       .single();
     if (error) throw new Error("Não foi possível criar a proposta.");
-    await supabase.from("formalizacao_eventos").insert({ formalizacao_id: f.id, user_id: userId, tipo: "CRIADO", descricao: "Proposta criada e link gerado", ator: "credor" });
+    await supabase.from("formalizacao_eventos").insert({ formalizacao_id: f.id, user_id: userId, tipo: "CRIADO", descricao: `Proposta criada e link gerado (juros sobre ${data.baseJuros === "saldo_devedor" ? "o saldo devedor" : "o valor original"})`, ator: "credor" });
     return { id: f.id, token };
   });
 

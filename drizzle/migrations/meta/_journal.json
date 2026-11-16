@@ -92,6 +92,13 @@
       "when": 1794845915031,
       "tag": "0012_corrigir_lacunas_pagamentos",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794848685631,
+      "tag": "0013_base_juros_formalizacao",
+      "breakpoints": true
     }
   ]
 }
