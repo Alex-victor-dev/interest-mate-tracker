@@ -230,6 +230,8 @@ export type Database = {
       }
       emprestimos: {
         Row: {
+          amortizacao_habilitada: boolean
+          base_juros: string | null
           cliente_final: string | null
           cliente_id: string
           created_at: string
@@ -245,11 +247,14 @@ export type Database = {
           status: string
           taxa_juros_mensal: number
           taxa_socio: number | null
+          tipo_participacao_socio: string | null
           updated_at: string
           user_id: string
           valor_principal: number
         }
         Insert: {
+          amortizacao_habilitada?: boolean
+          base_juros?: string | null
           cliente_final?: string | null
           cliente_id: string
           created_at?: string
@@ -265,11 +270,14 @@ export type Database = {
           status?: string
           taxa_juros_mensal: number
           taxa_socio?: number | null
+          tipo_participacao_socio?: string | null
           updated_at?: string
           user_id: string
           valor_principal: number
         }
         Update: {
+          amortizacao_habilitada?: boolean
+          base_juros?: string | null
           cliente_final?: string | null
           cliente_id?: string
           created_at?: string
@@ -285,6 +293,7 @@ export type Database = {
           status?: string
           taxa_juros_mensal?: number
           taxa_socio?: number | null
+          tipo_participacao_socio?: string | null
           updated_at?: string
           user_id?: string
           valor_principal?: number
@@ -479,6 +488,125 @@ export type Database = {
           },
         ]
       }
+      pagamento_partes: {
+        Row: {
+          cobranca_id: string | null
+          created_at: string
+          emprestimo_id: string
+          id: string
+          mes_referencia: string | null
+          pagamento_id: string
+          tipo: string
+          user_id: string
+          valor: number
+        }
+        Insert: {
+          cobranca_id?: string | null
+          created_at?: string
+          emprestimo_id: string
+          id?: string
+          mes_referencia?: string | null
+          pagamento_id: string
+          tipo: string
+          user_id: string
+          valor: number
+        }
+        Update: {
+          cobranca_id?: string | null
+          created_at?: string
+          emprestimo_id?: string
+          id?: string
+          mes_referencia?: string | null
+          pagamento_id?: string
+          tipo?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagamento_partes_cobranca_id_fkey"
+            columns: ["cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "cobrancas_juros"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamento_partes_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamento_partes_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pagamentos: {
+        Row: {
+          chave_idempotencia: string | null
+          cobranca_id: string | null
+          created_at: string
+          data_pagamento: string
+          emprestimo_id: string
+          estorno_de: string | null
+          id: string
+          observacao: string | null
+          user_id: string
+          valor_total: number
+        }
+        Insert: {
+          chave_idempotencia?: string | null
+          cobranca_id?: string | null
+          created_at?: string
+          data_pagamento: string
+          emprestimo_id: string
+          estorno_de?: string | null
+          id?: string
+          observacao?: string | null
+          user_id: string
+          valor_total: number
+        }
+        Update: {
+          chave_idempotencia?: string | null
+          cobranca_id?: string | null
+          created_at?: string
+          data_pagamento?: string
+          emprestimo_id?: string
+          estorno_de?: string | null
+          id?: string
+          observacao?: string | null
+          user_id?: string
+          valor_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagamentos_cobranca_id_fkey"
+            columns: ["cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "cobrancas_juros"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamentos_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamentos_estorno_de_fkey"
+            columns: ["estorno_de"]
+            isOneToOne: true
+            referencedRelation: "pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quitacoes: {
         Row: {
           created_at: string
@@ -520,6 +648,7 @@ export type Database = {
           id: string
           socio_id: string
           taxa_socio: number
+          tipo_participacao: string | null
           user_id: string
         }
         Insert: {
@@ -527,6 +656,7 @@ export type Database = {
           id?: string
           socio_id: string
           taxa_socio: number
+          tipo_participacao?: string | null
           user_id: string
         }
         Update: {
@@ -534,6 +664,7 @@ export type Database = {
           id?: string
           socio_id?: string
           taxa_socio?: number
+          tipo_participacao?: string | null
           user_id?: string
         }
         Relationships: [
@@ -622,6 +753,21 @@ export type Database = {
     }
     Functions: {
       efetivar_formalizacao: { Args: { _id: string }; Returns: string }
+      estornar_pagamento: {
+        Args: { _motivo: string; _pagamento_id: string }
+        Returns: string
+      }
+      registrar_pagamento_partes: {
+        Args: {
+          _chave: string
+          _cobranca_id: string
+          _data: string
+          _emprestimo_id: string
+          _observacao?: string
+          _partes: Json
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
