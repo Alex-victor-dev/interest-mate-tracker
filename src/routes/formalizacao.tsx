@@ -21,6 +21,7 @@ import {
   type DadosCliente,
   type StatusFormalizacao,
 } from "@/lib/formalizacao";
+import { rotuloBaseJuros, textoBaseJuros, type BaseJuros } from "@/lib/baseJuros";
 import { criarFormalizacao, enviarAssinadoCredor, renovarLink } from "@/lib/formalizacao.functions";
 import { chavePixValida, rotuloChavePix } from "@/lib/pix";
 
@@ -47,7 +48,7 @@ const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 const listar = async () => {
   const { data, error } = await supabase
     .from("formalizacoes")
-    .select("id, status, expira_em, valor_principal, taxa_juros_mensal, data_inicio, data_vencimento, dia_vencimento, condicoes, credor, cliente, anexos, pdf_gerado, pdf_cliente_assinado, pdf_final, motivo_rejeicao, emprestimo_id, created_at")
+    .select("id, status, expira_em, valor_principal, taxa_juros_mensal, data_inicio, data_vencimento, dia_vencimento, condicoes, base_juros, credor, cliente, anexos, pdf_gerado, pdf_cliente_assinado, pdf_final, motivo_rejeicao, emprestimo_id, created_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
@@ -220,15 +221,17 @@ function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: 
   const criar = useServerFn(criarFormalizacao);
   const qc = useQueryClient();
   const [v, setV] = useState({ valor: "", taxa: "", dataInicio: hojeISO(), dataVencimento: "", dia: String(Number(hojeISO().slice(8, 10))), condicoes: "", local: cidade, validade: "7" });
+  const [base, setBase] = useState<BaseJuros | "">("");
   const [ocupado, setOcupado] = useState(false);
   const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
   const enviar = async () => {
     const valor = num(v.valor), taxa = num(v.taxa);
     if (!(valor > 0) || !(taxa >= 0) || !v.dataVencimento) { toast.error("Preencha valor, taxa e vencimento."); return; }
+    if (!base) { toast.error("Escolha a base de cálculo dos juros."); return; }
     setOcupado(true);
     try {
       const r = await criar({
-        data: { valor, taxa, dataInicio: v.dataInicio, dataVencimento: v.dataVencimento, diaVencimento: Number(v.dia), condicoes: v.condicoes, local: v.local, validadeDias: Number(v.validade) },
+        data: { valor, taxa, dataInicio: v.dataInicio, dataVencimento: v.dataVencimento, diaVencimento: Number(v.dia), condicoes: v.condicoes, local: v.local, validadeDias: Number(v.validade), baseJuros: base },
       });
       qc.invalidateQueries({ queryKey: ["formalizacoes"] });
       onCriada(r.token);
@@ -256,6 +259,18 @@ function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: 
         {campo("validade", "Link válido por (dias)", "text", "numeric")}
       </div>
       <p className="text-[11px] text-muted-foreground">Periodicidade dos juros: mensal.</p>
+      <fieldset className="space-y-1">
+        <legend className="text-[11px] font-semibold text-muted-foreground">Base de cálculo dos juros</legend>
+        {(["valor_original", "saldo_devedor"] as const).map((b) => (
+          <label key={b} className="flex items-center gap-2 text-sm">
+            <input type="radio" name="base_juros" checked={base === b} onChange={() => setBase(b)} /> {rotuloBaseJuros[b]}
+          </label>
+        ))}
+        {base && num(v.valor) > 0 && num(v.taxa) >= 0 && (
+          <p className="rounded-lg bg-muted p-2 text-[11px]">{textoBaseJuros(base, num(v.valor), num(v.taxa))}</p>
+        )}
+        <p className="text-[11px] text-muted-foreground">Fica no contrato. Depois da assinatura, mudar exige nova formalização.</p>
+      </fieldset>
       {campo("local", "Local de emissão")}
       <label className="block text-[11px] font-semibold text-muted-foreground">
         Condições de pagamento (opcional)
@@ -337,6 +352,7 @@ function Detalhe({ f, efetivo, onFechar, onLink }: { f: F; efetivo: StatusFormal
         <p><span className="text-muted-foreground">Juros</span><br /><b>{Number(f.taxa_juros_mensal).toLocaleString("pt-BR")}% ao mês · dia {f.dia_vencimento}</b></p>
         <p><span className="text-muted-foreground">Início</span><br /><b>{dataBR(f.data_inicio)}</b></p>
         <p><span className="text-muted-foreground">Vencimento</span><br /><b>{dataBR(f.data_vencimento)}</b></p>
+        <p className="col-span-2"><span className="text-muted-foreground">Base dos juros</span><br /><b>{f.base_juros ? rotuloBaseJuros[f.base_juros as BaseJuros] : "Não definida (proposta antiga: valor original)"}</b></p>
       </div>
       {c.nome && (
         <div className="rounded-lg bg-muted p-2 text-[11px]">

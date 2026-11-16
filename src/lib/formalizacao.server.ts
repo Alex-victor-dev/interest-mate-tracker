@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
+import { textoBaseJuros, type BaseJuros } from "./baseJuros";
 import { formatarCpf, valorPorExtenso, type DadosCliente, type DadosCredor } from "./formalizacao";
 
 export async function sha256(texto: string) {
@@ -36,6 +37,8 @@ export type DadosPdf = {
   dataVencimento: string;
   diaVencimento: number;
   condicoes: string | null;
+  /** null = proposta antiga, sem cláusula de base. */
+  baseJuros?: BaseJuros | null;
   local: string;
   emissao: string;
   credor: DadosCredor;
@@ -126,6 +129,7 @@ export async function gerarPdfPromissoria(d: DadosPdf) {
     { esp: 0 },
   );
   texto(`Vencimento do principal: ${dataBR(d.dataVencimento)}. O pagamento antecipado do principal não reduz os juros do mês em curso.`, { esp: 0 });
+  if (d.baseJuros) texto(textoBaseJuros(d.baseJuros, d.valor, d.taxa), { esp: 0 });
   if (d.condicoes) texto(`Condições adicionais: ${d.condicoes}`, { esp: 0 });
   texto(
     "Em caso de atraso, incidirão apenas os encargos permitidos pela legislação vigente, limitados aos patamares legais, inclusive quanto à taxa de juros pactuada. Cláusulas ou taxas acima do permitido em lei não serão exigíveis.",
