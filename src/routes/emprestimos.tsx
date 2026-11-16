@@ -7,10 +7,11 @@ import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
-import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, definirSocioEmprestimo, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
+import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
+import { atualizarJurosDiario, definirAmortizacao, definirSocioEmprestimo, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
-import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, jurosMensal, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
+import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
+import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
 
 export const Route = createFileRoute("/emprestimos")({
   head: () => ({
@@ -47,6 +48,8 @@ function EmprestimosPage() {
   const clientes = useClientes(ativo);
   const emprestimos = useEmprestimos(ativo);
   const cobrancas = useCobrancas(ativo);
+  const amortizacoes = useAmortizacoes(ativo);
+  const amort = amortizacoes.data ?? [];
   const invalidar = useInvalidarTudo();
   const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: ativo });
 
@@ -117,7 +120,7 @@ function EmprestimosPage() {
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                 <div><p className="text-muted-foreground">Principal</p><p className="font-semibold">{brl(e.valor_principal)}</p></div>
-                <div><p className="text-muted-foreground">Juros/mês</p><p className="font-semibold">{brl(jurosMensal(e))}</p></div>
+                <div><p className="text-muted-foreground">Juros/mês</p><p className="font-semibold">{brl(jurosDoPeriodo(e, amort, somaMeses(mesAtual(), 1)))}</p></div>
                 <div><p className="text-muted-foreground">Juros recebidos</p><p className="font-semibold text-success">{brl(recebido)}</p></div>
               </div>
               {e.status === "ativo" && proxima && (
@@ -137,6 +140,31 @@ function EmprestimosPage() {
                   >
                     Registrar pagamento
                   </button>
+                </div>
+              )}
+              {e.base_juros && (
+                <div className="mt-3 rounded-lg border border-border px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Base dos juros (contrato)</span>
+                    <span className="font-medium">{rotuloBaseJuros[e.base_juros]}</span>
+                  </div>
+                  {e.status === "ativo" && (
+                    <label className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">Permitir amortização</span>
+                      <input
+                        type="checkbox"
+                        checked={!!e.amortizacao_habilitada}
+                        onChange={async (ev) => {
+                          try {
+                            await definirAmortizacao(e.id, ev.target.checked);
+                            invalidar();
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Não foi possível alterar.");
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
                 </div>
               )}
               <button
@@ -213,6 +241,7 @@ function EmprestimosPage() {
       {quitando && (
         <QuitacaoDialog
           emprestimo={quitando}
+          amortizacoes={amort}
           nomeCliente={nomeDe(quitando.cliente_id)}
           onFechar={() => setQuitando(null)}
           onSalvo={() => {
@@ -227,17 +256,20 @@ function EmprestimosPage() {
 
 function QuitacaoDialog({
   emprestimo,
+  amortizacoes,
   nomeCliente,
   onFechar,
   onSalvo,
 }: {
   emprestimo: Emprestimo;
+  amortizacoes: Amortizacao[];
   nomeCliente: string;
   onFechar: () => void;
   onSalvo: () => void;
 }) {
-  const [valor, setValor] = useState(String(emprestimo.valor_principal).replace(".", ","));
+  const [valor, setValor] = useState(String(saldoDevedor(emprestimo, amortizacoes)).replace(".", ","));
   const [data, setData] = useState(hojeISO());
+  const jurosQuitacao = jurosDoPeriodo(emprestimo, amortizacoes, mesRef(data));
   const [salvando, setSalvando] = useState(false);
 
   const salvar = async () => {
@@ -248,7 +280,7 @@ function QuitacaoDialog({
     }
     setSalvando(true);
     try {
-      await quitarEmprestimo({ emprestimo, data_quitacao: data, valor_principal_pago: numero });
+      await quitarEmprestimo({ emprestimo, data_quitacao: data, valor_principal_pago: numero, amortizacoes });
       toast.success("Empréstimo quitado");
       onSalvo();
     } catch (e) {
@@ -260,7 +292,7 @@ function QuitacaoDialog({
   return (
     <Modal titulo={`Quitar empréstimo — ${nomeCliente}`} onFechar={onFechar}>
       <p className="text-xs text-muted-foreground">
-        O juros do mês da quitação é cobrado <b>por inteiro</b> ({brl(jurosMensal(emprestimo))}), sem pró-rata, e
+        O juros do mês da quitação é cobrado <b>por inteiro</b> ({brl(jurosQuitacao)}), sem pró-rata, e
         nenhuma cobrança futura será gerada.
       </p>
       <label className="block">
