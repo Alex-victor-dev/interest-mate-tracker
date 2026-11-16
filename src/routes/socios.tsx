@@ -8,9 +8,11 @@ import { toast } from "sonner";
 
 import { AppShell, Carregando } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
-import { useEmprestimos } from "@/hooks/useDados";
+import { useAmortizacoes, useEmprestimos } from "@/hooks/useDados";
 import { criarSocio, excluirSocio, listarSocios } from "@/lib/db";
-import { brl, divisaoJuros } from "@/lib/finance";
+import { brl, divisaoJuros, mesAtual, somaMeses } from "@/lib/finance";
+
+const proximoMes = somaMeses(mesAtual(), 1);
 
 export const Route = createFileRoute("/socios")({
   head: () => ({
@@ -33,6 +35,7 @@ function SociosPage() {
   const qc = useQueryClient();
   const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: !!session });
   const emprestimos = useEmprestimos(!!session);
+  const amortizacoes = useAmortizacoes(!!session);
   const buscarPainel = useServerFn(painelSocio);
   const painel = useQuery({ queryKey: ["painel-socio"], queryFn: () => buscarPainel(), enabled: !!session });
   const [nome, setNome] = useState("");
@@ -77,8 +80,8 @@ function SociosPage() {
         const repassados = (painel.data?.linhas ?? []).filter((l) => l.status === "ativo" && l.origem_socio_id === s.id);
         const capitalRepasse = repassados.reduce((t, l) => t + l.valor, 0);
         const capital = ativos.reduce((t, e) => t + e.valor_principal, 0) + capitalRepasse;
-        const parteMes = ativos.reduce((t, e) => t + divisaoJuros(e).socio, 0) + repassados.reduce((t, l) => t + l.juros_origem_mes, 0);
-        const minhaMes = ativos.reduce((t, e) => t + divisaoJuros(e).credor, 0) + repassados.reduce((t, l) => t + l.juros_seus_mes, 0);
+        const parteMes = ativos.reduce((t, e) => t + divisaoJuros(e, amortizacoes.data ?? [], proximoMes).socio, 0) + repassados.reduce((t, l) => t + l.juros_origem_mes, 0);
+        const minhaMes = ativos.reduce((t, e) => t + divisaoJuros(e, amortizacoes.data ?? [], proximoMes).credor, 0) + repassados.reduce((t, l) => t + l.juros_seus_mes, 0);
         return (
           <div key={s.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
             <div className="flex items-start justify-between">

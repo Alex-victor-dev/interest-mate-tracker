@@ -90,7 +90,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio, base_juros, amortizacao_habilitada",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio, base_juros, amortizacao_habilitada, tipo_participacao_socio",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;

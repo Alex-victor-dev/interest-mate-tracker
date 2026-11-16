@@ -5,9 +5,10 @@ import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
-import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
+import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
+import { baseDaEscolha, opcoesBaseContrato, textoBaseJuros, type EscolhaBase } from "@/lib/baseJuros";
 import { listarSocios } from "@/lib/db";
-import { brl, dataBR, divisaoJuros, hojeISO, statusCobranca } from "@/lib/finance";
+import { brl, dataBR, divisaoJuros, hojeISO, mesAtual, somaMeses, statusCobranca } from "@/lib/finance";
 import { criarRepasse, listarRepasses } from "@/lib/repasse";
 
 export const Route = createFileRoute("/repasses")({
@@ -31,6 +32,9 @@ function RepassesPage() {
   const ok = !!session;
   const emprestimos = useEmprestimos(ok);
   const clientes = useClientes(ok);
+  const amortizacoes = useAmortizacoes(ok);
+  const amort = amortizacoes.data ?? [];
+  const proximoMes = somaMeses(mesAtual(), 1);
   const cobrancas = useCobrancas(ok);
   useSincronizacao(ok);
   const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: ok });
@@ -38,7 +42,7 @@ function RepassesPage() {
   const invalidar = useInvalidarTudo();
 
   const [f, setF] = useState({
-    intermediario: "", telefone: "", cliente_final: "", valor: "", taxa: "", data: hojeISO(), dia: "10", socio_id: "", taxa_socio: "10",
+    intermediario: "", telefone: "", cliente_final: "", valor: "", taxa: "", data: hojeISO(), dia: "10", socio_id: "", taxa_socio: "10", base: "" as EscolhaBase | "",
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -47,6 +51,7 @@ function RepassesPage() {
   const num = (s: string) => Number(s.replace(",", ".")) || 0;
   const previa = divisaoJuros({
     valor_principal: num(f.valor), taxa_juros_mensal: num(f.taxa), socio_id: f.socio_id || null, taxa_socio: num(f.taxa_socio),
+    base_juros: f.base ? baseDaEscolha(f.base) : null,
   });
 
   const salvar = async (ev: React.FormEvent) => {
@@ -55,13 +60,14 @@ function RepassesPage() {
     if (num(f.valor) <= 0 || num(f.taxa) <= 0) { toast.error("Informe valor e juros."); return; }
     const dia = Math.round(num(f.dia));
     if (dia < 1 || dia > 31) { toast.error("Dia de vencimento entre 1 e 31."); return; }
+    if (!f.base) { toast.error("Escolha a base de cálculo dos juros."); return; }
     if (f.socio_id && num(f.taxa_socio) > num(f.taxa)) { toast.error("A parte do sócio não pode passar do juros total."); return; }
     try {
       await criarRepasse({
         intermediario: f.intermediario, telefone: f.telefone, cliente_final: f.cliente_final, valor: num(f.valor), taxa: num(f.taxa),
-        data: f.data, dia, socio_id: f.socio_id || null, taxa_socio: num(f.taxa_socio),
+        data: f.data, dia, socio_id: f.socio_id || null, taxa_socio: num(f.taxa_socio), base_juros: baseDaEscolha(f.base),
       });
-      setF({ ...f, intermediario: "", telefone: "", cliente_final: "", valor: "" });
+      setF({ ...f, intermediario: "", telefone: "", cliente_final: "", valor: "", base: "" });
       invalidar();
       repasses.refetch();
       toast.success("Repasse cadastrado. A cobrança mensal já entra no sistema.");
@@ -74,7 +80,7 @@ function RepassesPage() {
   const lista = (emprestimos.data ?? []).filter((e) => finais.has(e.id));
   const ativos = lista.filter((e) => e.status === "ativo");
   const tot = ativos.reduce(
-    (t, e) => { const d = divisaoJuros(e); return { cap: t.cap + e.valor_principal, eu: t.eu + d.credor, socio: t.socio + d.socio }; },
+    (t, e) => { const d = divisaoJuros(e, amort, proximoMes); return { cap: t.cap + e.valor_principal, eu: t.eu + d.credor, socio: t.socio + d.socio }; },
     { cap: 0, eu: 0, socio: 0 },
   );
 
@@ -106,6 +112,15 @@ function RepassesPage() {
             <label className="text-[11px] text-muted-foreground">Parte do sócio (% mês)<input className={campo} inputMode="decimal" value={f.taxa_socio} onChange={set("taxa_socio")} /></label>
           )}
         </div>
+        <label className="block text-[11px] text-muted-foreground">Base de cálculo dos juros
+          <select className={campo} value={f.base} onChange={set("base")}>
+            <option value="">Escolha…</option>
+            {opcoesBaseContrato.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+          </select>
+        </label>
+        {f.base && f.base !== "nao_definida" && num(f.valor) > 0 && (
+          <p className="rounded-lg bg-muted p-2 text-[11px]">{textoBaseJuros(f.base, num(f.valor), num(f.taxa))}</p>
+        )}
         {previa.total > 0 && (
           <p className="text-xs text-muted-foreground">
             Juros/mês {brl(previa.total)} → você <b className="text-success">{brl(previa.credor)}</b>
@@ -117,7 +132,7 @@ function RepassesPage() {
 
       {lista.length === 0 && <p className="text-center text-xs text-muted-foreground">Nenhum repasse cadastrado ainda.</p>}
       {lista.map((e) => {
-        const d = divisaoJuros(e);
+        const d = divisaoJuros(e, amort, proximoMes);
         const nome = clientes.data?.find((c) => c.id === e.cliente_id)?.nome ?? "—";
         const socio = socios.data?.find((s) => s.id === e.socio_id)?.nome;
         const aberta = (cobrancas.data ?? []).filter((c) => c.emprestimo_id === e.id && !c.data_pagamento).sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento))[0];

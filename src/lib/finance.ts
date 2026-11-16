@@ -1,3 +1,5 @@
+import { divisaoDoPeriodo, type Amortizacao, type EmprestimoDivisao } from "./baseJuros";
+
 export type Cliente = {
   id: string;
   nome: string;
@@ -25,6 +27,8 @@ export type Emprestimo = {
   /** Base dos juros do contrato (null = empréstimo antigo, cálculo sobre o valor original). */
   base_juros?: "valor_original" | "saldo_devedor" | null;
   amortizacao_habilitada?: boolean;
+  /** Tipo de participação do sócio (null = regra atual, % sobre o principal original). */
+  tipo_participacao_socio?: string | null;
 };
 
 export type Cobranca = {
@@ -186,21 +190,14 @@ export const valorComAtraso = (c: Cobranca, jurosDiario = 0, hoje = hojeISO()) =
  * Divide o juros do mês entre sócio e credor. Ex.: R$ 1.000 a 30% com sócio a 10%
  * -> sócio R$ 100, credor R$ 200. Sem sócio, tudo fica com o credor.
  */
-export const divisaoJuros = (
-  e: Pick<Emprestimo, "valor_principal" | "taxa_juros_mensal" | "socio_id" | "taxa_socio">,
-) => {
-  const total = jurosMensal(e);
-  if (!e.socio_id) return { total, socio: 0, credor: total };
-  const taxa = Math.min(Math.max(Number(e.taxa_socio) || 0, 0), Number(e.taxa_juros_mensal));
-  const socio = Math.round(Number(e.valor_principal) * (taxa / 100) * 100) / 100;
-  return { total, socio, credor: Math.round((total - socio) * 100) / 100 };
-};
+export const divisaoJuros = (e: EmprestimoDivisao, amortizacoes: Amortizacao[] = [], mes?: string) =>
+  divisaoDoPeriodo(e, amortizacoes, mes);
 
 /** Cenário recorrente: todos os contratos ativos pagam um juros mensal, sem atraso ou quitação. */
-export const previsaoMensal = (emprestimos: Emprestimo[]) => {
+export const previsaoMensal = (emprestimos: Emprestimo[], amortizacoes: Amortizacao[] = [], mes = somaMeses(mesAtual(), 1)) => {
   const itens = emprestimos
     .filter((e) => e.status === "ativo")
-    .map((emprestimo) => ({ emprestimo, ...divisaoJuros(emprestimo) }))
+    .map((emprestimo) => ({ emprestimo, ...divisaoJuros(emprestimo, amortizacoes, mes) }))
     .sort((a, b) => a.emprestimo.dia_vencimento - b.emprestimo.dia_vencimento);
   const centavos = (campo: "total" | "credor" | "socio") =>
     itens.reduce((s, item) => s + Math.round(item[campo] * 100), 0) / 100;

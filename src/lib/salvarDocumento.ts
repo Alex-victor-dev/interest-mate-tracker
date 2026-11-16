@@ -27,7 +27,8 @@ export async function buscarClientePorCpf(cpf: string) {
 }
 
 /** Salva cliente (reaproveita pelo CPF), empréstimo, PDF privado e vínculo do documento. */
-export async function salvarDocumento(d: DadosExtraidos, arquivo: File) {
+/** base_juros: o que consta no contrato assinado; null = não definida (cálculo atual). */
+export async function salvarDocumento(d: DadosExtraidos, arquivo: File, base_juros: "valor_original" | "saldo_devedor" | null = null) {
   const erro = validar(d);
   if (erro) throw new Error(erro);
   const { data: u } = await supabase.auth.getUser();
@@ -58,6 +59,7 @@ export async function salvarDocumento(d: DadosExtraidos, arquivo: File) {
       data_emprestimo: dataEmp,
       data_vencimento: venc,
       dia_vencimento: Number((venc ?? dataEmp).slice(8, 10)),
+      base_juros,
     })
     .select("id")
     .single();

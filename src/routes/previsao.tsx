@@ -4,7 +4,7 @@ import { CalendarDays, Handshake, TrendingUp } from "lucide-react";
 import { AppShell, Carregando } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useProtegido } from "@/hooks/useAuth";
-import { useClientes, useEmprestimos } from "@/hooks/useDados";
+import { useAmortizacoes, useClientes, useEmprestimos } from "@/hooks/useDados";
 import { brl, previsaoMensal } from "@/lib/finance";
 
 export const Route = createFileRoute("/previsao")({
@@ -25,7 +25,8 @@ function PrevisaoPage() {
   const { session, carregando } = useProtegido();
   const emprestimos = useEmprestimos(!!session);
   const clientes = useClientes(!!session);
-  if (carregando || !session || emprestimos.isLoading || clientes.isLoading) return <Carregando />;
+  const amortizacoes = useAmortizacoes(!!session);
+  if (carregando || !session || emprestimos.isLoading || clientes.isLoading || amortizacoes.isLoading) return <Carregando />;
 
   if (emprestimos.isError || clientes.isError) return (
     <AppShell titulo="Previsão mensal" subtitulo="Cenário: todos pagando em dia">
@@ -34,7 +35,7 @@ function PrevisaoPage() {
     </AppShell>
   );
 
-  const previsao = previsaoMensal(emprestimos.data ?? []);
+  const previsao = previsaoMensal(emprestimos.data ?? [], amortizacoes.data ?? []);
   const nomes = new Map((clientes.data ?? []).map((c) => [c.id, c.nome]));
 
   return (

@@ -6,6 +6,7 @@ import { AppShell, Carregando } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
 import { extrairDados, type DadosExtraidos } from "@/lib/extrairDados";
 import { buscarClientePorCpf, salvarDocumento } from "@/lib/salvarDocumento";
+import { baseDaEscolha, opcoesBaseContrato, type EscolhaBase } from "@/lib/baseJuros";
 import { toast } from "sonner";
 import { useEffect } from "react";
 
@@ -48,6 +49,7 @@ type Item = {
   msg?: string;
   ocr?: boolean;
   dados: DadosExtraidos;
+  base?: EscolhaBase;
 };
 
 const vazio: DadosExtraidos = { nome: "", cpf: "", valor: "", taxa: "", dataEmprestimo: "", vencimento: "" };
@@ -91,9 +93,10 @@ function ImportarPage() {
   };
 
   const salvar = async (it: Item) => {
+    if (!it.base) { toast.error("Informe a base dos juros que consta no contrato (ou \"Não definida\")."); return; }
     atualizar(it.id, { salvando: true });
     try {
-      const { clienteNome } = await salvarDocumento(it.dados, it.arquivo);
+      const { clienteNome } = await salvarDocumento(it.dados, it.arquivo, baseDaEscolha(it.base));
       atualizar(it.id, { estado: "salvo", msg: clienteNome, salvando: false });
       toast.success(`Empréstimo salvo para ${clienteNome}`);
     } catch (e) {
@@ -165,6 +168,19 @@ function ImportarPage() {
                     </label>
                   ))}
                 </div>
+                <label className="mt-3 block">
+                  <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Base dos juros no contrato assinado</span>
+                  <select
+                    value={it.base ?? ""}
+                    disabled={it.estado === "salvo"}
+                    onChange={(e) => atualizar(it.id, { base: e.target.value as EscolhaBase })}
+                    className={`w-full rounded-lg border bg-background px-3 py-2 text-sm ${it.base ? "border-border" : "border-warning"}`}
+                  >
+                    <option value="">Escolha conforme o documento…</option>
+                    {opcoesBaseContrato.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                  </select>
+                  <span className="mt-1 block text-[11px] text-muted-foreground">Se o documento não diz, use "Não definida": nada é atribuído e o cálculo atual é mantido.</span>
+                </label>
                 {cpfNum.length === 11 && <ClienteExistente cpf={cpfNum} />}
                 {it.estado === "salvo" ? (
                   <p className="mt-3 rounded-lg bg-success/10 px-3 py-2 text-center text-xs font-medium text-success">
