@@ -71,6 +71,13 @@
       "when": 1794765294621,
       "tag": "0009_capital_disponivel",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794837484903,
+      "tag": "0010_vinculos_mesmo_credor_e_opcoes_cliente",
+      "breakpoints": true
     }
   ]
 }

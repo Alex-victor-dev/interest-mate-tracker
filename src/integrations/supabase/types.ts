@@ -428,6 +428,57 @@ export type Database = {
         }
         Relationships: []
       }
+      opcoes_cliente: {
+        Row: {
+          antecipacao: boolean
+          cliente_id: string | null
+          created_at: string
+          emprestimo_id: string | null
+          id: string
+          informar_pagamento_juros: boolean
+          pagamento_parcial: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          antecipacao?: boolean
+          cliente_id?: string | null
+          created_at?: string
+          emprestimo_id?: string | null
+          id?: string
+          informar_pagamento_juros?: boolean
+          pagamento_parcial?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          antecipacao?: boolean
+          cliente_id?: string | null
+          created_at?: string
+          emprestimo_id?: string | null
+          id?: string
+          informar_pagamento_juros?: boolean
+          pagamento_parcial?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opcoes_cliente_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opcoes_cliente_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quitacoes: {
         Row: {
           created_at: string
