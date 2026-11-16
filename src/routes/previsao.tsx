@@ -4,7 +4,7 @@ import { CalendarDays, Handshake, TrendingUp } from "lucide-react";
 import { AppShell, Carregando } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useProtegido } from "@/hooks/useAuth";
-import { useClientes, useEmprestimos } from "@/hooks/useDados";
+import { useAmortizacoes, useClientes, useEmprestimos } from "@/hooks/useDados";
 import { brl, previsaoMensal } from "@/lib/finance";
 
 export const Route = createFileRoute("/previsao")({

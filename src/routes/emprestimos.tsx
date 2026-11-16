@@ -142,6 +142,11 @@ function EmprestimosPage() {
                   </button>
                 </div>
               )}
+              {!e.base_juros && (
+                <p className="mt-3 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
+                  Base dos juros: <b>não definida</b> · cálculo atual, sobre o valor original
+                </p>
+              )}
               {e.base_juros && (
                 <div className="mt-3 rounded-lg border border-border px-3 py-2 text-xs">
                   <div className="flex items-center justify-between">
@@ -174,7 +179,7 @@ function EmprestimosPage() {
                 <span className="text-muted-foreground">De quem é o dinheiro</span>
                 <span className="text-right font-medium">
                   {e.socio_id
-                    ? `${(socios.data ?? []).find((s) => s.id === e.socio_id)?.nome ?? "Sócio"} · ele ${brl(divisaoJuros(e).socio)} / você ${brl(divisaoJuros(e).credor)}`
+                    ? `${(socios.data ?? []).find((s) => s.id === e.socio_id)?.nome ?? "Sócio"} · ele ${brl(divisaoJuros(e, amort, somaMeses(mesAtual(), 1)).socio)} / você ${brl(divisaoJuros(e, amort, somaMeses(mesAtual(), 1)).credor)}`
                     : "Meu"}{" "}
                   · <u>Alterar</u>
                 </span>

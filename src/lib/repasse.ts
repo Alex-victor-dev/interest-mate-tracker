@@ -11,6 +11,8 @@ export const criarRepasse = async (input: {
   dia: number;
   socio_id: string | null;
   taxa_socio: number | null;
+  /** null = não definida no contrato (cálculo atual). */
+  base_juros: "valor_original" | "saldo_devedor" | null;
 }) => {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error("Sessão expirada");
@@ -37,6 +39,7 @@ export const criarRepasse = async (input: {
     cliente_final: input.cliente_final.trim() || null,
     socio_id: input.socio_id,
     taxa_socio: input.socio_id ? input.taxa_socio : null,
+    base_juros: input.base_juros,
   });
   if (error) throw error;
 };
