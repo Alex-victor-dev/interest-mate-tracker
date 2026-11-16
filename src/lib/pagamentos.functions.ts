@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { Json } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Etapa 1: operação segura para pagamentos em partes. Ainda não usada pelas telas. */
@@ -27,9 +28,9 @@ export const registrarPagamentoPartes = createServerFn({ method: "POST" })
       _emprestimo_id: data.emprestimo_id,
       _cobranca_id: data.cobranca_id as string,
       _data: data.data_pagamento,
-      _partes: data.partes,
+      _partes: data.partes as unknown as Json,
       _chave: data.chave,
-      _observacao: data.observacao,
+      ...(data.observacao ? { _observacao: data.observacao } : {}),
     });
     if (error) throw new Error(error.message);
     return { id: id as string };
