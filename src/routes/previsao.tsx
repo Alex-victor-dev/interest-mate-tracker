@@ -25,7 +25,8 @@ function PrevisaoPage() {
   const { session, carregando } = useProtegido();
   const emprestimos = useEmprestimos(!!session);
   const clientes = useClientes(!!session);
-  if (carregando || !session || emprestimos.isLoading || clientes.isLoading) return <Carregando />;
+  const amortizacoes = useAmortizacoes(!!session);
+  if (carregando || !session || emprestimos.isLoading || clientes.isLoading || amortizacoes.isLoading) return <Carregando />;
 
   if (emprestimos.isError || clientes.isError) return (
     <AppShell titulo="Previsão mensal" subtitulo="Cenário: todos pagando em dia">
@@ -34,7 +35,7 @@ function PrevisaoPage() {
     </AppShell>
   );
 
-  const previsao = previsaoMensal(emprestimos.data ?? []);
+  const previsao = previsaoMensal(emprestimos.data ?? [], amortizacoes.data ?? []);
   const nomes = new Map((clientes.data ?? []).map((c) => [c.id, c.nome]));
 
   return (
