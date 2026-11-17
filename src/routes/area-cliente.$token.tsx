@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, FileText, KeyRound, LockKeyhole, MessageCircle, UserPlus, Wallet } from "lucide-react";
+import { CalendarClock, ChevronDown, FileText, KeyRound, LockKeyhole, MessageCircle, UserPlus, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -34,16 +34,27 @@ function AreaClientePage() {
   const porConta = useServerFn(areaPorConta);
   const vincular = useServerFn(vincularContaCliente);
   const [area, setArea] = useState<AreaCliente | null>(null);
-  const [etapa, setEtapa] = useState<"verificando" | "codigo" | "escolha" | "area">("verificando");
+  const [etapa, setEtapa] = useState<"verificando" | "landing" | "codigo" | "vincular" | "area">("verificando");
   const [codigoValido, setCodigoValido] = useState("");
 
-  const entrarComCodigo = useCallback(async (codigo: string, aposValidar: "escolha" | "area") => {
+  const entrarComCodigo = useCallback(async (codigo: string) => {
     const d = await porCodigo({ data: { token, codigo } });
     sessionStorage.setItem(`area:${token}`, codigo);
     setCodigoValido(codigo);
     setArea(d);
-    setEtapa(aposValidar);
+    setEtapa("area");
   }, [porCodigo, token]);
+
+  const vincularECarregar = useCallback(async (codigo: string) => {
+    await vincular({ data: { token, codigo } });
+    const d = await porConta({ data: { token } });
+    if (!d) throw new Error("Não foi possível abrir sua área. Tente novamente.");
+    toast.success("Conta vinculada. Nas próximas visitas é só entrar com sua conta.");
+    sessionStorage.removeItem(`area:${token}`);
+    setCodigoValido("");
+    setArea(d);
+    setEtapa("area");
+  }, [vincular, porConta, token]);
 
   useEffect(() => {
     if (carregando) return;
@@ -51,63 +62,84 @@ function AreaClientePage() {
     (async () => {
       try {
         if (session) {
-          const pend = sessionStorage.getItem(`vincular:${token}`);
-          if (pend) {
-            sessionStorage.removeItem(`vincular:${token}`);
-            try { await vincular({ data: { token, codigo: pend } }); toast.success("Conta vinculada à sua área do cliente."); }
-            catch (e) { toast.error(erroMsg(e)); }
-          }
           const d = await porConta({ data: { token } });
           if (cancelado) return;
           if (d) { setArea(d); setEtapa("area"); return; }
+          if (sessionStorage.getItem(`criar:${token}`)) { sessionStorage.removeItem(`criar:${token}`); setEtapa("vincular"); return; }
         }
         const salvo = sessionStorage.getItem(`area:${token}`);
-        if (salvo) { await entrarComCodigo(salvo, "area"); return; }
+        if (salvo) { await entrarComCodigo(salvo); return; }
       } catch {
         sessionStorage.removeItem(`area:${token}`);
       }
-      if (!cancelado) setEtapa("codigo");
+      if (!cancelado) setEtapa("landing");
     })();
     return () => { cancelado = true; };
-  }, [carregando, session, token, porConta, vincular, entrarComCodigo]);
+  }, [carregando, session, token, porConta, entrarComCodigo]);
 
-  const criarConta = () => {
-    sessionStorage.setItem(`vincular:${token}`, codigoValido);
+  const irParaConta = (modo: "criar" | "entrar") => {
+    sessionStorage.setItem(`criar:${token}`, "1");
     sessionStorage.setItem("retorno", `/area-cliente/${token}`);
-    window.location.assign(session ? `/area-cliente/${token}` : "/auth?modo=criar");
+    if (session) { setEtapa("vincular"); return; }
+    window.location.assign(modo === "criar" ? "/auth?modo=criar" : "/auth");
   };
 
   if (etapa === "verificando") return <Centro><p className="text-xs text-muted-foreground">Carregando…</p></Centro>;
-  if (etapa === "codigo") return <TelaCodigo onEnviar={(c) => entrarComCodigo(c, session ? "area" : "escolha")} />;
-  if (etapa === "escolha" && area)
-    return (
-      <Centro>
-        <div className="w-full max-w-sm space-y-3 rounded-2xl border border-border bg-card p-6 text-center">
-          <LockKeyhole className="mx-auto size-8 text-success" />
-          <h1 className="text-lg font-bold">Código confirmado{area.primeiroNome ? `, ${area.primeiroNome}` : ""}</h1>
-          <p className="text-sm text-muted-foreground">Como prefere acessar sua área daqui pra frente?</p>
-          <button onClick={() => setEtapa("area")} className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground">
-            Continuar sem criar conta
-          </button>
-          <p className="text-[11px] text-muted-foreground">Para voltar depois, use o mesmo link e o mesmo código.</p>
-          <button onClick={criarConta} className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm font-semibold">
+  if (etapa === "landing")
+    return <Landing onCriar={() => irParaConta("criar")} onEntrar={() => irParaConta("entrar")} onCodigo={() => setEtapa("codigo")} />;
+  if (etapa === "codigo") return <TelaCodigo modo="codigo" onVoltar={() => setEtapa("landing")} onEnviar={entrarComCodigo} />;
+  if (etapa === "vincular") return <TelaCodigo modo="vincular" onVoltar={() => setEtapa("landing")} onEnviar={vincularECarregar} />;
+  if (!area) return null;
+  return <Area area={area} vinculada={!!session && !codigoValido} podeVincular={!!codigoValido} onVincular={() => (session ? vincularECarregar(codigoValido).catch((e) => toast.error(erroMsg(e))) : irParaConta("criar"))} />;
+}
+
+function Landing({ onCriar, onEntrar, onCodigo }: { onCriar: () => void; onEntrar: () => void; onCodigo: () => void }) {
+  const beneficios = [
+    { i: Wallet, t: "Seus empréstimos em um só lugar", d: "Veja todos os contratos que você tem com o seu credor." },
+    { i: CalendarClock, t: "Juros, cobranças e vencimentos", d: "Acompanhe o que vence, o que já foi pago e os pagamentos registrados." },
+    { i: FileText, t: "Contratos e histórico", d: "Consulte os contratos e o histórico disponíveis na sua área." },
+    { i: KeyRound, t: "Entre sem digitar o código", d: "Com uma conta, você volta à sua área sem informar o código a cada visita." },
+  ];
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-primary/10 via-background to-background font-sans text-foreground">
+      <div className="mx-auto max-w-md px-5 pb-10 pt-10 md:max-w-2xl">
+        <p className="text-sm font-bold tracking-tight text-primary">Juros em Dia</p>
+        <h1 className="mt-6 text-3xl font-bold leading-tight tracking-tight md:text-4xl">Bem-vindo à sua área do cliente</h1>
+        <p className="mt-3 text-base text-muted-foreground">Acompanhe seus empréstimos e cobranças com clareza, de onde estiver.</p>
+        <ul className="mt-7 grid gap-3 md:grid-cols-2">
+          {beneficios.map(({ i: I, t, d }) => (
+            <li key={t} className="flex gap-3 rounded-2xl border border-border bg-card p-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><I className="size-4" /></span>
+              <div><p className="text-sm font-semibold">{t}</p><p className="mt-0.5 text-xs text-muted-foreground">{d}</p></div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-7 space-y-3 rounded-2xl border border-border bg-card p-5">
+          <button onClick={onCriar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground">
             <UserPlus className="size-4" /> Criar minha conta
           </button>
-          <p className="text-[11px] text-muted-foreground">A conta só dá acesso a esta área do cliente. Nenhum cadastro ou empréstimo novo é criado.</p>
+          <p className="text-center text-[11px] text-muted-foreground">Gratuita e opcional. Depois do cadastro, você informa o código do credor uma única vez.</p>
+          <button onClick={onCodigo} className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3.5 text-sm font-semibold">
+            <KeyRound className="size-4" /> Continuar só com o código, sem cadastro
+          </button>
+          <button onClick={onEntrar} className="block w-full pt-1 text-center text-xs text-primary">Já tenho conta — entrar</button>
         </div>
-      </Centro>
-    );
-  if (!area) return null;
-  return <Area area={area} vinculada={!!session && !codigoValido} podeVincular={!!session && !!codigoValido} onVincular={criarConta} />;
+        <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
+          <LockKeyhole className="size-3" /> Nenhuma informação é exibida antes de o código ser confirmado.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function Centro({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-primary/10 to-background p-5 font-sans text-foreground">{children}</div>;
 }
 
-function TelaCodigo({ onEnviar }: { onEnviar: (c: string) => Promise<void> }) {
+function TelaCodigo({ modo, onEnviar, onVoltar }: { modo: "codigo" | "vincular"; onEnviar: (c: string) => Promise<void>; onVoltar: () => void }) {
   const [codigo, setCodigo] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const vinc = modo === "vincular";
   return (
     <Centro>
       <form
@@ -119,9 +151,11 @@ function TelaCodigo({ onEnviar }: { onEnviar: (c: string) => Promise<void> }) {
         }}
       >
         <KeyRound className="mx-auto size-8 text-primary" />
-        <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-primary">Área financeira do cliente</p>
+        <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-primary">{vinc ? "Vincular sua conta" : "Acesso sem cadastro"}</p>
         <h1 className="mt-1 text-xl font-bold tracking-tight">Digite seu código de acesso</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Use o código que o seu credor enviou junto com este link.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {vinc ? "Informe o código enviado pelo credor para ligar sua conta ao seu cadastro. Isso é feito só uma vez." : "Use o código que o seu credor enviou junto com este link."}
+        </p>
         <input
           value={codigo}
           onChange={(e) => setCodigo(e.target.value.toUpperCase())}
@@ -130,9 +164,10 @@ function TelaCodigo({ onEnviar }: { onEnviar: (c: string) => Promise<void> }) {
           className="mt-5 w-full rounded-lg border border-border bg-background px-3 py-3 text-center font-mono text-lg tracking-[0.3em] outline-none focus:border-primary"
         />
         <button disabled={enviando || codigo.trim().length < 4} className="mt-3 w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-          {enviando ? "Conferindo…" : "Entrar"}
+          {enviando ? "Conferindo…" : vinc ? "Vincular e entrar" : "Entrar"}
         </button>
-        <a href="/auth" className="mt-4 block text-xs text-primary">Já criei minha conta — entrar</a>
+        {!vinc && <p className="mt-3 text-[11px] text-muted-foreground">Para voltar depois, abra este mesmo link e digite o mesmo código. Guarde a mensagem do credor.</p>}
+        <button type="button" onClick={onVoltar} className="mt-4 block w-full text-xs text-primary">Voltar</button>
       </form>
     </Centro>
   );
