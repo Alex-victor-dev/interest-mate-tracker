@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      acessos_cliente: {
+        Row: {
+          bloqueado_ate: string | null
+          cliente_id: string
+          cliente_user_id: string | null
+          codigo: string | null
+          created_at: string
+          id: string
+          link_token: string
+          revogado_em: string | null
+          tentativas_falhas: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bloqueado_ate?: string | null
+          cliente_id: string
+          cliente_user_id?: string | null
+          codigo?: string | null
+          created_at?: string
+          id?: string
+          link_token: string
+          revogado_em?: string | null
+          tentativas_falhas?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bloqueado_ate?: string | null
+          cliente_id?: string
+          cliente_user_id?: string | null
+          codigo?: string | null
+          created_at?: string
+          id?: string
+          link_token?: string
+          revogado_em?: string | null
+          tentativas_falhas?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acessos_cliente_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: true
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       amortizacao_historico: {
         Row: {
           alterado_por: string | null

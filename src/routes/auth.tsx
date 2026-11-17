@@ -40,7 +40,7 @@ function AuthPage() {
     if (!session) return;
     const convite = sessionStorage.getItem("convite");
     const retorno = sessionStorage.getItem("retorno");
-    if (retorno && /^\/f\/[\w-]+$/.test(retorno)) {
+    if (retorno && /^\/(f|area-cliente)\/[\w-]+$/.test(retorno)) {
       sessionStorage.removeItem("retorno");
       window.location.replace(retorno);
     } else if (convite) navigate({ to: "/convite/$token", params: { token: convite }, replace: true });

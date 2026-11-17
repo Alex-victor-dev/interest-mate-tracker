@@ -20,6 +20,7 @@ import { Route as MeuPainelRouteImport } from './routes/meu-painel'
 import { Route as PrevisaoRouteImport } from './routes/previsao'
 import { Route as RepassesRouteImport } from './routes/repasses'
 import { Route as SociosRouteImport } from './routes/socios'
+import { Route as AreaClienteTokenRouteImport } from './routes/area-cliente.$token'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as FTokenRouteImport } from './routes/f.$token'
 import { Route as PedirCodigoRouteImport } from './routes/pedir.$codigo'
@@ -79,6 +80,11 @@ const SociosRoute = SociosRouteImport.update({
   path: '/socios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AreaClienteTokenRoute = AreaClienteTokenRouteImport.update({
+  id: '/area-cliente/$token',
+  path: '/area-cliente/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConviteTokenRoute = ConviteTokenRouteImport.update({
   id: '/convite/$token',
   path: '/convite/$token',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
   '/socios': typeof SociosRoute
+  '/area-cliente/$token': typeof AreaClienteTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/f/$token': typeof FTokenRoute
   '/pedir/$codigo': typeof PedirCodigoRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
   '/socios': typeof SociosRoute
+  '/area-cliente/$token': typeof AreaClienteTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/f/$token': typeof FTokenRoute
   '/pedir/$codigo': typeof PedirCodigoRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
   '/socios': typeof SociosRoute
+  '/area-cliente/$token': typeof AreaClienteTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/f/$token': typeof FTokenRoute
   '/pedir/$codigo': typeof PedirCodigoRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/previsao'
     | '/repasses'
     | '/socios'
+    | '/area-cliente/$token'
     | '/convite/$token'
     | '/f/$token'
     | '/pedir/$codigo'
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/previsao'
     | '/repasses'
     | '/socios'
+    | '/area-cliente/$token'
     | '/convite/$token'
     | '/f/$token'
     | '/pedir/$codigo'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '/previsao'
     | '/repasses'
     | '/socios'
+    | '/area-cliente/$token'
     | '/convite/$token'
     | '/f/$token'
     | '/pedir/$codigo'
@@ -207,6 +219,7 @@ export interface RootRouteChildren {
   PrevisaoRoute: typeof PrevisaoRoute
   RepassesRoute: typeof RepassesRoute
   SociosRoute: typeof SociosRoute
+  AreaClienteTokenRoute: typeof AreaClienteTokenRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   FTokenRoute: typeof FTokenRoute
   PedirCodigoRoute: typeof PedirCodigoRoute
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SociosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/area-cliente/$token': {
+      id: '/area-cliente/$token'
+      path: '/area-cliente/$token'
+      fullPath: '/area-cliente/$token'
+      preLoaderRoute: typeof AreaClienteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/convite/$token': {
       id: '/convite/$token'
       path: '/convite/$token'
@@ -327,6 +347,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrevisaoRoute: PrevisaoRoute,
   RepassesRoute: RepassesRoute,
   SociosRoute: SociosRoute,
+  AreaClienteTokenRoute: AreaClienteTokenRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   FTokenRoute: FTokenRoute,
   PedirCodigoRoute: PedirCodigoRoute,

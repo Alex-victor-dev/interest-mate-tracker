@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, Pencil, Trash2 } from "lucide-react";
+import { FileText, KeyRound, Pencil, Trash2 } from "lucide-react";
+import { AcessoClienteDialog } from "@/components/AcessoClienteDialog";
 import { Modal } from "@/components/Modal";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -35,6 +36,7 @@ function ClientesPage() {
   const [excluindo, setExcluindo] = useState(false);
   const [editando, setEditando] = useState<{ id: string; nome: string; cpf: string; telefone: string; observacoes: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [acessoDe, setAcessoDe] = useState<{ id: string; nome: string; telefone: string | null } | null>(null);
 
   const salvarEdicao = async () => {
     if (!editando) return;
@@ -176,6 +178,12 @@ function ClientesPage() {
                     ))}
                   </div>
                   <button
+                    onClick={() => setAcessoDe({ id: c.id, nome: c.nome, telefone: c.telefone })}
+                    className="flex w-full items-center justify-center gap-1 rounded-lg bg-primary py-2 text-xs font-semibold text-primary-foreground"
+                  >
+                    <KeyRound className="size-3.5" /> Gerar acesso do cliente
+                  </button>
+                  <button
                     onClick={() =>
                       setEditando({ id: c.id, nome: c.nome, cpf: c.cpf ?? "", telefone: c.telefone ?? "", observacoes: c.observacoes ?? "" })
                     }
@@ -196,6 +204,7 @@ function ClientesPage() {
           );
         })}
       </div>
+      {acessoDe && <AcessoClienteDialog cliente={acessoDe} onFechar={() => setAcessoDe(null)} />}
       {editando && (
         <Modal titulo="Editar cliente" onFechar={() => setEditando(null)}>
           {([

@@ -19,3 +19,4 @@
 - [x] Lembrete manual do sócio ao responsável: destinatário e condições testados; painel autenticado conferido (sem atrasos atuais para abrir um lembrete real)
 - [x] Vincular meu sócio no painel do sócio com taxa por empréstimo e capital separado; salvamento e leitura conferidos com conta conectada, vínculo de teste removido
 - [x] Revisão de permissões + bloqueio de vínculos entre credores + opções por cliente/empréstimo (sem telas)
+- [x] Área do cliente com link fixo e código por cliente (aguardando revisão)

@@ -1,0 +1,300 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronDown, FileText, KeyRound, LockKeyhole, MessageCircle, UserPlus, Wallet } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { useAuth } from "@/hooks/useAuth";
+import { areaPorCodigo, areaPorConta, vincularContaCliente, type AreaCliente } from "@/lib/areaCliente.functions";
+import { rotuloBaseJuros } from "@/lib/baseJuros";
+import { brl, dataBR, nomeMes } from "@/lib/finance";
+import { telefoneWhatsApp } from "@/lib/lembretes";
+
+export const Route = createFileRoute("/area-cliente/$token")({
+  head: () => ({
+    meta: [
+      { title: "Área do cliente — Juros em Dia" },
+      { name: "description", content: "Acompanhe seus contratos, cobranças, vencimentos e pagamentos com o código enviado pelo credor." },
+      { property: "og:title", content: "Área do cliente — Juros em Dia" },
+      { property: "og:description", content: "Sua área financeira: contratos, cobranças e pagamentos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: AreaClientePage,
+});
+
+const erroMsg = (e: unknown) => (e instanceof Error ? e.message : "Não foi possível continuar.");
+
+function AreaClientePage() {
+  const { token } = Route.useParams();
+  const { session, carregando } = useAuth();
+  const porCodigo = useServerFn(areaPorCodigo);
+  const porConta = useServerFn(areaPorConta);
+  const vincular = useServerFn(vincularContaCliente);
+  const [area, setArea] = useState<AreaCliente | null>(null);
+  const [etapa, setEtapa] = useState<"verificando" | "codigo" | "escolha" | "area">("verificando");
+  const [codigoValido, setCodigoValido] = useState("");
+
+  const entrarComCodigo = useCallback(async (codigo: string, aposValidar: "escolha" | "area") => {
+    const d = await porCodigo({ data: { token, codigo } });
+    sessionStorage.setItem(`area:${token}`, codigo);
+    setCodigoValido(codigo);
+    setArea(d);
+    setEtapa(aposValidar);
+  }, [porCodigo, token]);
+
+  useEffect(() => {
+    if (carregando) return;
+    let cancelado = false;
+    (async () => {
+      try {
+        if (session) {
+          const pend = sessionStorage.getItem(`vincular:${token}`);
+          if (pend) {
+            sessionStorage.removeItem(`vincular:${token}`);
+            try { await vincular({ data: { token, codigo: pend } }); toast.success("Conta vinculada à sua área do cliente."); }
+            catch (e) { toast.error(erroMsg(e)); }
+          }
+          const d = await porConta({ data: { token } });
+          if (cancelado) return;
+          if (d) { setArea(d); setEtapa("area"); return; }
+        }
+        const salvo = sessionStorage.getItem(`area:${token}`);
+        if (salvo) { await entrarComCodigo(salvo, "area"); return; }
+      } catch {
+        sessionStorage.removeItem(`area:${token}`);
+      }
+      if (!cancelado) setEtapa("codigo");
+    })();
+    return () => { cancelado = true; };
+  }, [carregando, session, token, porConta, vincular, entrarComCodigo]);
+
+  const criarConta = () => {
+    sessionStorage.setItem(`vincular:${token}`, codigoValido);
+    sessionStorage.setItem("retorno", `/area-cliente/${token}`);
+    window.location.assign(session ? `/area-cliente/${token}` : "/auth?modo=criar");
+  };
+
+  if (etapa === "verificando") return <Centro><p className="text-xs text-muted-foreground">Carregando…</p></Centro>;
+  if (etapa === "codigo") return <TelaCodigo onEnviar={(c) => entrarComCodigo(c, session ? "area" : "escolha")} />;
+  if (etapa === "escolha" && area)
+    return (
+      <Centro>
+        <div className="w-full max-w-sm space-y-3 rounded-2xl border border-border bg-card p-6 text-center">
+          <LockKeyhole className="mx-auto size-8 text-success" />
+          <h1 className="text-lg font-bold">Código confirmado{area.primeiroNome ? `, ${area.primeiroNome}` : ""}</h1>
+          <p className="text-sm text-muted-foreground">Como prefere acessar sua área daqui pra frente?</p>
+          <button onClick={() => setEtapa("area")} className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground">
+            Continuar sem criar conta
+          </button>
+          <p className="text-[11px] text-muted-foreground">Para voltar depois, use o mesmo link e o mesmo código.</p>
+          <button onClick={criarConta} className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm font-semibold">
+            <UserPlus className="size-4" /> Criar minha conta
+          </button>
+          <p className="text-[11px] text-muted-foreground">A conta só dá acesso a esta área do cliente. Nenhum cadastro ou empréstimo novo é criado.</p>
+        </div>
+      </Centro>
+    );
+  if (!area) return null;
+  return <Area area={area} vinculada={!!session && !codigoValido} podeVincular={!!session && !!codigoValido} onVincular={criarConta} />;
+}
+
+function Centro({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-primary/10 to-background p-5 font-sans text-foreground">{children}</div>;
+}
+
+function TelaCodigo({ onEnviar }: { onEnviar: (c: string) => Promise<void> }) {
+  const [codigo, setCodigo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  return (
+    <Centro>
+      <form
+        className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setEnviando(true);
+          try { await onEnviar(codigo); } catch (er) { toast.error(erroMsg(er)); } finally { setEnviando(false); }
+        }}
+      >
+        <KeyRound className="mx-auto size-8 text-primary" />
+        <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-primary">Área financeira do cliente</p>
+        <h1 className="mt-1 text-xl font-bold tracking-tight">Digite seu código de acesso</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Use o código que o seu credor enviou junto com este link.</p>
+        <input
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value.toUpperCase())}
+          placeholder="Ex.: ABCD2345"
+          autoComplete="one-time-code"
+          className="mt-5 w-full rounded-lg border border-border bg-background px-3 py-3 text-center font-mono text-lg tracking-[0.3em] outline-none focus:border-primary"
+        />
+        <button disabled={enviando || codigo.trim().length < 4} className="mt-3 w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {enviando ? "Conferindo…" : "Entrar"}
+        </button>
+        <a href="/auth" className="mt-4 block text-xs text-primary">Já criei minha conta — entrar</a>
+      </form>
+    </Centro>
+  );
+}
+
+const corSituacao = { pago: "bg-success/10 text-success", atrasado: "bg-destructive/10 text-destructive", pendente: "bg-warning/10 text-warning" } as const;
+const rotuloSituacao = { pago: "Paga", atrasado: "Vencida", pendente: "A vencer" } as const;
+const rotuloParte: Record<string, string> = { juros: "Juros", principal: "Principal (amortização)", juros_atraso: "Juros por atraso", antecipacao: "Antecipação", credito: "Crédito" };
+
+function Area({ area, vinculada, podeVincular, onVincular }: { area: AreaCliente; vinculada: boolean; podeVincular: boolean; onVincular: () => void }) {
+  const ativos = area.contratos.filter((c) => c.ativo);
+  const quitados = area.contratos.filter((c) => !c.ativo);
+  const vencidas = ativos.flatMap((c) => c.cobrancas).filter((c) => c.situacao === "atrasado");
+  return (
+    <div className="min-h-screen bg-background pb-12 font-sans text-foreground">
+      <header className="bg-gradient-to-b from-primary/15 to-background px-5 pb-5 pt-8">
+        <div className="mx-auto max-w-lg">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Área financeira do cliente</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">Olá{area.primeiroNome ? `, ${area.primeiroNome}` : ""}</h1>
+          <p className="text-sm text-muted-foreground">Seus contratos com {area.credor.nome}</p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Resumo rotulo="Saldo de principal" valor={brl(ativos.reduce((s, c) => s + c.saldo, 0))} />
+            <Resumo rotulo="Cobranças vencidas" valor={vencidas.length ? `${vencidas.length} · ${brl(vencidas.reduce((s, c) => s + c.previsto, 0))}` : "Nenhuma"} alerta={vencidas.length > 0} />
+          </div>
+          {podeVincular && (
+            <button onClick={onVincular} className="mt-3 w-full rounded-lg border border-border bg-card py-2 text-xs font-semibold">Vincular esta área à minha conta</button>
+          )}
+          {vinculada && <p className="mt-3 text-[11px] text-muted-foreground">Você está acessando pela sua conta.</p>}
+        </div>
+      </header>
+      <main className="mx-auto max-w-lg space-y-5 px-4">
+        {area.contratos.length === 0 && (
+          <p className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">Nenhum contrato registrado ainda.</p>
+        )}
+        {ativos.length > 0 && <Secao titulo={`Contratos ativos (${ativos.length})`}>{ativos.map((c) => <Contrato key={c.id} c={c} credor={area.credor} />)}</Secao>}
+        {quitados.length > 0 && <Secao titulo={`Contratos quitados (${quitados.length})`}>{quitados.map((c) => <Contrato key={c.id} c={c} credor={area.credor} />)}</Secao>}
+        <p className="px-2 text-center text-[11px] text-muted-foreground">Esta área só mostra o que o credor registrou. Pagamentos aparecem depois que ele confirma o recebimento.</p>
+      </main>
+    </div>
+  );
+}
+
+function Resumo({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-3">
+      <p className="text-[10px] uppercase text-muted-foreground">{rotulo}</p>
+      <p className={`text-sm font-bold ${alerta ? "text-destructive" : ""}`}>{valor}</p>
+    </div>
+  );
+}
+
+function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return <section className="space-y-3"><h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{titulo}</h2>{children}</section>;
+}
+
+type C = AreaCliente["contratos"][number];
+
+function Contrato({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <div className="rounded-2xl border border-border bg-card">
+      <button onClick={() => setAberto(!aberto)} className="flex w-full items-center gap-3 p-4 text-left">
+        <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Wallet className="size-5" /></div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">{brl(c.valorOriginal)} · {c.taxa}% ao mês</p>
+          <p className="text-[11px] text-muted-foreground">Desde {dataBR(c.dataEmprestimo)}{c.ativo ? ` · vence dia ${c.diaVencimento}` : c.dataQuitacao ? ` · quitado em ${dataBR(c.dataQuitacao)}` : " · quitado"}</p>
+        </div>
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${c.ativo ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{c.ativo ? "Ativo" : "Quitado"}</span>
+        <ChevronDown className={`size-4 text-muted-foreground transition ${aberto ? "rotate-180" : ""}`} />
+      </button>
+      {aberto && (
+        <div className="space-y-4 border-t border-border p-4">
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <Info r="Valor original" v={brl(c.valorOriginal)} />
+            <Info r="Principal amortizado" v={c.amortizado > 0 ? brl(c.amortizado) : "Nenhum"} />
+            <Info r="Saldo de principal" v={brl(c.saldo)} destaque />
+            <Info r="Juros do próximo período" v={c.ativo ? brl(c.jurosMes) : "—"} />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Base dos juros: {c.base ? rotuloBaseJuros[c.base] : "não definida no contrato · calculados sobre o valor original"}.
+            {c.jurosDiario > 0 && ` Em atraso: ${brl(c.jurosDiario)} por dia.`}
+          </p>
+
+          <div>
+            <p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Cobranças de juros</p>
+            {c.cobrancas.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma cobrança registrada.</p>}
+            <ul className="divide-y divide-border">
+              {c.cobrancas.map((cb) => (
+                <li key={cb.mes} className="flex items-center justify-between py-2 text-xs">
+                  <div>
+                    <p className="font-medium capitalize">{nomeMes(cb.mes)}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Vence {dataBR(cb.vencimento)} · {brl(cb.previsto)}
+                      {cb.situacao === "pago" && cb.pago != null && ` · pago ${brl(cb.pago)}${cb.dataPagamento ? ` em ${dataBR(cb.dataPagamento)}` : ""}`}
+                    </p>
+                  </div>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${corSituacao[cb.situacao]}`}>{rotuloSituacao[cb.situacao]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Histórico de pagamentos detalhado</p>
+            {c.pagamentos.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Nenhum pagamento detalhado registrado. Os pagamentos de juros aparecem nas cobranças acima.</p>
+            ) : (
+              <ul className="space-y-2">
+                {c.pagamentos.map((p, i) => (
+                  <li key={i} className="rounded-lg bg-muted p-2 text-xs">
+                    <p className="font-medium">{dataBR(p.data)} · {brl(p.total)}{p.estorno ? " · estorno" : ""}</p>
+                    {p.partes.map((x, j) => <p key={j} className="text-[11px] text-muted-foreground">{rotuloParte[x.tipo] ?? x.tipo}: {brl(x.valor)}</p>)}
+                    {p.desconto > 0 && <p className="text-[11px] text-muted-foreground">Desconto: {brl(p.desconto)}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
+            <p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Contrato</p>
+            {c.arquivos.length === 0 ? (
+              <p className="text-xs text-muted-foreground">O arquivo do contrato ainda não está disponível aqui.</p>
+            ) : c.arquivos.map((a, i) => (
+              <a key={i} href={a.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 py-1 text-xs text-primary"><FileText className="size-3.5" /> {a.nome} (ver ou baixar)</a>
+            ))}
+          </div>
+
+          {c.ativo && <Amortizacao c={c} credor={credor} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Info({ r, v, destaque }: { r: string; v: string; destaque?: boolean }) {
+  return <div className="rounded-lg bg-muted p-2"><p className="text-muted-foreground">{r}</p><p className={`font-semibold ${destaque ? "text-primary" : ""}`}>{v}</p></div>;
+}
+
+/** Só aparece quando o credor liberou; o botão é um pedido pelo WhatsApp, não um pagamento. */
+function Amortizacao({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
+  if (!c.amortizacaoHabilitada) return null;
+  const minimoPrincipal = Math.round(c.jurosMes * 200) / 100;
+  const total = Math.round(c.jurosMes * 300) / 100;
+  const fone = telefoneWhatsApp(credor.telefone);
+  const msg = `Olá, ${credor.nome}! Quero combinar uma amortização do meu empréstimo de ${brl(c.valorOriginal)}. Pelas regras, pago os juros do período (${brl(c.jurosMes)}) e pelo menos ${brl(minimoPrincipal)} de principal (total mínimo ${brl(total)}).`;
+  return (
+    <div className="space-y-2 rounded-xl border border-success/30 bg-success/5 p-3 text-xs">
+      <p className="font-semibold text-success">Amortização liberada pelo credor</p>
+      <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+        <li>Primeiro os juros do período, por inteiro ({brl(c.jurosMes)}).</li>
+        <li>Amortização mínima de 2× esses juros ({brl(minimoPrincipal)}); total mínimo {brl(total)}.</li>
+        <li>Amortizar não quita o contrato.</li>
+        <li>{c.base === "saldo_devedor" ? "Os juros dos próximos períodos passam a ser calculados sobre o saldo que sobrar." : "Os juros continuam calculados sobre o valor original, como no contrato."}</li>
+        <li>Juros já cobrados não mudam.</li>
+      </ul>
+      {fone ? (
+        <a href={`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground">
+          <MessageCircle className="size-4" /> Pedir amortização pelo WhatsApp
+        </a>
+      ) : <p className="text-muted-foreground">Fale com o credor para combinar a amortização.</p>}
+      <p className="text-[11px] text-muted-foreground">Isto só abre uma conversa com o credor. Não é um pagamento: a amortização só vale depois que ele confirmar o recebimento.</p>
+    </div>
+  );
+}

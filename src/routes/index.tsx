@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Copy, FileUp, MessageCircle, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+
+import { minhaAreaCliente } from "@/lib/areaCliente.functions";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { CapitalDisponivelCredor } from "@/components/CapitalDisponivel";
@@ -35,12 +38,22 @@ function Inicio() {
   // Cliente que criou conta/entrou pelo Google a partir do convite volta para a formalização.
   const retorno = typeof window !== "undefined" && session ? sessionStorage.getItem("retorno") : null;
   useEffect(() => {
-    if (retorno && /^\/f\/[\w-]+$/.test(retorno)) {
+    if (retorno && /^\/(f|area-cliente)\/[\w-]+$/.test(retorno)) {
       sessionStorage.removeItem("retorno");
       window.location.replace(retorno);
     }
   }, [retorno]);
-  if (carregando || retorno) return <Carregando />;
+  // Conta de cliente vinculada vai para a própria área, nunca para o painel do credor.
+  const minhaArea = useServerFn(minhaAreaCliente);
+  const [area, setArea] = useState<"?" | "nao" | string>("?");
+  useEffect(() => {
+    if (!session) { setArea("?"); return; }
+    minhaArea().then((r) => {
+      if (r && !r.tambemCredor) { setArea(r.token); window.location.replace(`/area-cliente/${r.token}`); }
+      else setArea("nao");
+    }).catch(() => setArea("nao"));
+  }, [session, minhaArea]);
+  if (carregando || retorno || (session && area !== "nao")) return <Carregando />;
   return session ? <Painel /> : <Landing />;
 }
 
