@@ -1,0 +1,1 @@
+- Client receipts (`comprovantes_pagamento`) are written only by the area-cliente server fns; lenders confirm via SQL `confirmar_comprovante` (idempotent, reuses `registrar_pagamento_partes`) or `recusar_comprovante`. Why: a receipt is never a payment until the lender confirms.
