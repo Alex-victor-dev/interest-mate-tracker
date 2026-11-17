@@ -83,7 +83,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 font-sans">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Meu Controle de Empréstimos</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Juros em Dia</h1>
           <p className="text-xs text-muted-foreground">Gestão de Empréstimos</p>
         </div>
 

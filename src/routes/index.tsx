@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Copy, FileUp, MessageCircle, TrendingUp } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
@@ -32,7 +32,15 @@ export const Route = createFileRoute("/")({
 
 function Inicio() {
   const { session, carregando } = useAuth();
-  if (carregando) return <Carregando />;
+  // Cliente que criou conta/entrou pelo Google a partir do convite volta para a formalização.
+  const retorno = typeof window !== "undefined" && session ? sessionStorage.getItem("retorno") : null;
+  useEffect(() => {
+    if (retorno && /^\/f\/[\w-]+$/.test(retorno)) {
+      sessionStorage.removeItem("retorno");
+      window.location.replace(retorno);
+    }
+  }, [retorno]);
+  if (carregando || retorno) return <Carregando />;
   return session ? <Painel /> : <Landing />;
 }
 
