@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { aposFalha, codigoConfere, estaBloqueado, gerarCodigo, tokenLinkValido } from "./areaCliente";
+import { aposFalha, codigoConfere, erroComprovante, estaBloqueado, FORMAS_PAGAMENTO, gerarCodigo, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, tokenLinkValido } from "./areaCliente";
 import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
 import { hojeISO, mesAtual, somaMeses, statusCobranca } from "./finance";
 
@@ -150,6 +150,77 @@ export const minhaAreaCliente = createServerFn({ method: "POST" })
     return { token: data.link_token, tambemCredor: (count ?? 0) > 0 };
   });
 
+// ---------- Cliente: envio de comprovante (fica aguardando o credor) ----------
+
+const comprovanteSchema = z.object({
+  token: z.string(),
+  codigo: z.string().max(40).optional(),
+  cobrancaId: z.string().uuid(),
+  valorJuros: z.number().min(0).finite(),
+  valorAmortizacao: z.number().min(0).finite(),
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  forma: z.enum(Object.keys(FORMAS_PAGAMENTO) as [keyof typeof FORMAS_PAGAMENTO]),
+  arquivo: z.object({ nome: z.string().max(200), tipo: z.string(), base64: z.string().max(Math.ceil(MAX_COMPROVANTE_BYTES * 1.37)) }),
+});
+type EntradaComprovante = z.infer<typeof comprovanteSchema>;
+
+async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
+  const ext = TIPOS_COMPROVANTE[d.arquivo.tipo as keyof typeof TIPOS_COMPROVANTE];
+  if (!ext) throw new Error("Envie uma imagem (JPG, PNG, WEBP) ou um PDF.");
+  const bytes = Uint8Array.from(atob(d.arquivo.base64), (ch) => ch.charCodeAt(0));
+  if (!bytes.length || bytes.length > MAX_COMPROVANTE_BYTES) throw new Error("O arquivo precisa ter até 5 MB.");
+  if (d.data > hojeISO()) throw new Error("A data do pagamento não pode ser no futuro.");
+
+  const { data: c } = await db.from("cobrancas_juros").select("id, emprestimo_id, valor_previsto, status, data_pagamento").eq("id", d.cobrancaId).eq("user_id", a.user_id).maybeSingle();
+  if (!c) throw new Error("Cobrança não encontrada.");
+  const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, data_emprestimo").eq("id", c.emprestimo_id).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
+  if (!e) throw new Error("Cobrança não encontrada.");
+  if (e.status !== "ativo") throw new Error("Este contrato não está ativo.");
+  if (d.data < e.data_emprestimo) throw new Error("A data é anterior ao empréstimo.");
+  if (c.data_pagamento || c.status === "pago" || c.status.startsWith("cancel")) throw new Error("Esta cobrança já está paga.");
+  const { data: aguardando } = await db.from("comprovantes_pagamento").select("id").eq("cobranca_id", c.id).eq("status", "aguardando").maybeSingle();
+  if (aguardando) throw new Error("Já existe um comprovante desta cobrança aguardando o credor.");
+  const { data: partes } = await db.from("pagamento_partes").select("tipo, valor").eq("cobranca_id", c.id);
+  const pagos = (partes ?? []).filter((x) => x.tipo === "juros_periodo" || x.tipo === "desconto").reduce((t, x) => t + Number(x.valor), 0);
+  const previsto = Number(c.valor_previsto);
+  const erro = erroComprovante({
+    jurosRestantes: Math.max(0, previsto - pagos), previsto,
+    valorJuros: d.valorJuros, valorAmortizacao: d.valorAmortizacao, amortizacaoHabilitada: !!e.amortizacao_habilitada,
+  });
+  if (erro) throw new Error(erro);
+
+  const caminho = `${a.user_id}/comprovantes/${a.cliente_id}/${crypto.randomUUID()}.${ext}`;
+  const up = await db.storage.from("documentos").upload(caminho, bytes, { contentType: d.arquivo.tipo });
+  if (up.error) throw new Error("Não foi possível enviar o arquivo.");
+  const { error } = await db.from("comprovantes_pagamento").insert({
+    user_id: a.user_id, cliente_id: a.cliente_id, emprestimo_id: e.id, cobranca_id: c.id,
+    valor_juros: Math.round(d.valorJuros * 100) / 100, valor_amortizacao: Math.round(d.valorAmortizacao * 100) / 100,
+    data_pagamento: d.data, forma: d.forma, caminho, nome_arquivo: d.arquivo.nome.slice(0, 200) || `comprovante.${ext}`,
+  });
+  if (error) {
+    await db.storage.from("documentos").remove([caminho]);
+    throw new Error(error.code === "23505" ? "Já existe um comprovante desta cobrança aguardando o credor." : "Não foi possível registrar o comprovante.");
+  }
+  return montarArea(db, a);
+}
+
+export const enviarComprovantePorCodigo = createServerFn({ method: "POST" })
+  .inputValidator((d) => comprovanteSchema.parse(d))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    return gravarComprovante(db, await validarCodigo(db, data.token, data.codigo ?? ""), data);
+  });
+
+export const enviarComprovantePorConta = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => comprovanteSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const a = await porToken(db, data.token);
+    if (!a.codigo || a.cliente_user_id !== context.userId) throw new Error("Acesso não autorizado.");
+    return gravarComprovante(db, a, data);
+  });
+
 // ---------- Montagem dos dados (somente registros existentes) ----------
 
 async function montarArea(db: Db, a: Acesso) {
@@ -162,15 +233,16 @@ async function montarArea(db: Db, a: Acesso) {
   ]);
   const ids = (emps ?? []).map((e) => e.id);
   const vazio = { data: [] as never[] };
-  const [cob, pag, partes, forms, docs] = ids.length
+  const [cob, pag, partes, forms, docs, comps] = ids.length
     ? await Promise.all([
         db.from("cobrancas_juros").select("id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status").in("emprestimo_id", ids).eq("user_id", a.user_id).order("mes_referencia", { ascending: false }),
         db.from("pagamentos").select("id, emprestimo_id, data_pagamento, valor_total, valor_desconto, estorno_de, created_at").in("emprestimo_id", ids).eq("user_id", a.user_id).order("data_pagamento", { ascending: false }),
-        db.from("pagamento_partes").select("pagamento_id, emprestimo_id, tipo, valor, mes_referencia").in("emprestimo_id", ids).eq("user_id", a.user_id),
+        db.from("pagamento_partes").select("pagamento_id, emprestimo_id, cobranca_id, tipo, valor, mes_referencia").in("emprestimo_id", ids).eq("user_id", a.user_id),
         db.from("formalizacoes").select("emprestimo_id, pdf_final").in("emprestimo_id", ids).eq("user_id", a.user_id).eq("status", "CONCLUIDO"),
         db.from("documentos").select("emprestimo_id, nome_arquivo, caminho").in("emprestimo_id", ids).eq("user_id", a.user_id),
+        db.from("comprovantes_pagamento").select("id, cobranca_id, valor_juros, valor_amortizacao, data_pagamento, forma, caminho, status, motivo_recusa, created_at").eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("created_at", { ascending: false }),
       ])
-    : [vazio, vazio, vazio, vazio, vazio];
+    : [vazio, vazio, vazio, vazio, vazio, vazio];
 
   const assinar = async (caminho: string) => (await db.storage.from("documentos").createSignedUrl(caminho, 3600)).data?.signedUrl ?? null;
   const hoje = hojeISO();
@@ -183,12 +255,19 @@ async function montarArea(db: Db, a: Acesso) {
     const jurosMes = jurosDoPeriodo(emp, amort, proximo);
     const cobrancas = (cob.data ?? []).filter((c) => c.emprestimo_id === e.id).map((c) => {
       const cc = { ...c, valor_previsto: Number(c.valor_previsto), valor_pago: c.valor_pago == null ? null : Number(c.valor_pago), status: c.status as "pendente" };
-      return { mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
+      const jurosPagos = (partes.data ?? []).filter((x) => x.cobranca_id === c.id && (x.tipo === "juros_periodo" || x.tipo === "desconto")).reduce((t, x) => t + Number(x.valor), 0);
+      const jurosRestantes = c.data_pagamento || c.status === "pago" ? 0 : Math.max(0, Math.round((cc.valor_previsto - jurosPagos) * 100) / 100);
+      return { id: c.id, jurosRestantes, mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
     });
     const pagamentos = (pag.data ?? []).filter((p) => p.emprestimo_id === e.id).map((p) => ({
       data: p.data_pagamento, total: Number(p.valor_total), desconto: Number(p.valor_desconto), estorno: !!p.estorno_de,
       partes: (partes.data ?? []).filter((x) => x.pagamento_id === p.id).map((x) => ({ tipo: x.tipo, valor: Number(x.valor) })),
     }));
+    const comprovantes = await Promise.all((comps.data ?? []).filter((k) => cobrancas.some((cb) => cb.id === k.cobranca_id)).map(async (k) => ({
+      id: k.id, cobrancaId: k.cobranca_id, status: k.status as "aguardando" | "confirmado" | "recusado",
+      juros: Number(k.valor_juros), amortizacao: Number(k.valor_amortizacao), data: k.data_pagamento,
+      forma: FORMAS_PAGAMENTO[k.forma as keyof typeof FORMAS_PAGAMENTO] ?? k.forma, motivo: k.motivo_recusa, url: await assinar(k.caminho),
+    })));
     const arquivos: { nome: string; url: string }[] = [];
     for (const f of (forms.data ?? []).filter((f) => f.emprestimo_id === e.id && f.pdf_final)) {
       const u = await assinar(f.pdf_final!); if (u) arquivos.push({ nome: "Contrato assinado (formalização digital)", url: u });
@@ -211,6 +290,7 @@ async function montarArea(db: Db, a: Acesso) {
       jurosDiario: Number(e.juros_diario ?? 0),
       amortizacaoHabilitada: e.status === "ativo" && !!e.amortizacao_habilitada,
       cobrancas,
+      comprovantes,
       pagamentos,
       arquivos,
     };

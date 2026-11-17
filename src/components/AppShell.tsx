@@ -22,6 +22,12 @@ export function AppShell({
     queryFn: async () =>
       (await supabase.from("formalizacoes").select("id", { count: "exact", head: true }).eq("status", "AGUARDANDO_REVISAO_ADMINISTRADOR")).count ?? 0,
   });
+  const comprovantes = useQuery({
+    queryKey: ["comprovantes-aviso"],
+    refetchInterval: 60000,
+    queryFn: async () =>
+      (await supabase.from("comprovantes_pagamento").select("id", { count: "exact", head: true }).eq("status", "aguardando")).count ?? 0,
+  });
   const souSocio = useQuery({
     queryKey: ["sou-socio"],
     queryFn: async () => {
@@ -48,8 +54,14 @@ export function AppShell({
             <p className="text-xs text-muted-foreground">{subtitulo}</p>
           </div>
           <div className="flex items-center gap-2">
+          <Link to="/comprovantes" className="relative flex h-9 items-center whitespace-nowrap rounded-full border border-border bg-muted px-3 text-xs font-semibold">
+            Comprovantes
+            {(comprovantes.data ?? 0) > 0 && (
+              <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">{comprovantes.data}</span>
+            )}
+          </Link>
           {souSocio.data && (
-            <Link to="/meu-painel" className="flex h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground">
+            <Link to="/meu-painel" className="flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground">
               Painel do sócio
             </Link>
           )}

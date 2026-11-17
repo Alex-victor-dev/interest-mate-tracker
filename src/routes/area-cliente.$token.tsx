@@ -5,9 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/useAuth";
-import { areaPorCodigo, areaPorConta, vincularContaCliente, type AreaCliente } from "@/lib/areaCliente.functions";
+import { Modal } from "@/components/Modal";
+import { erroComprovante, FORMAS_PAGAMENTO, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, type FormaPagamento } from "@/lib/areaCliente";
+import { areaPorCodigo, areaPorConta, enviarComprovantePorCodigo, enviarComprovantePorConta, vincularContaCliente, type AreaCliente } from "@/lib/areaCliente.functions";
 import { rotuloBaseJuros } from "@/lib/baseJuros";
-import { brl, dataBR, nomeMes } from "@/lib/finance";
+import { brl, dataBR, hojeISO, nomeMes } from "@/lib/finance";
 import { telefoneWhatsApp } from "@/lib/lembretes";
 
 export const Route = createFileRoute("/area-cliente/$token")({
@@ -33,6 +35,8 @@ function AreaClientePage() {
   const porCodigo = useServerFn(areaPorCodigo);
   const porConta = useServerFn(areaPorConta);
   const vincular = useServerFn(vincularContaCliente);
+  const enviarCodigo = useServerFn(enviarComprovantePorCodigo);
+  const enviarConta = useServerFn(enviarComprovantePorConta);
   const [area, setArea] = useState<AreaCliente | null>(null);
   const [etapa, setEtapa] = useState<"verificando" | "landing" | "codigo" | "vincular" | "area">("verificando");
   const [codigoValido, setCodigoValido] = useState("");
@@ -90,7 +94,11 @@ function AreaClientePage() {
   if (etapa === "codigo") return <TelaCodigo modo="codigo" onVoltar={() => setEtapa("landing")} onEnviar={entrarComCodigo} />;
   if (etapa === "vincular") return <TelaCodigo modo="vincular" onVoltar={() => setEtapa("landing")} onEnviar={vincularECarregar} />;
   if (!area) return null;
-  return <Area area={area} vinculada={!!session && !codigoValido} podeVincular={!!codigoValido} onVincular={() => (session ? vincularECarregar(codigoValido).catch((e) => toast.error(erroMsg(e))) : irParaConta("criar"))} />;
+  const enviar: Enviar = async (d) => {
+    const nova = codigoValido ? await enviarCodigo({ data: { ...d, token, codigo: codigoValido } }) : await enviarConta({ data: { ...d, token } });
+    setArea(nova);
+  };
+  return <Area enviar={enviar} area={area} vinculada={!!session && !codigoValido} podeVincular={!!codigoValido} onVincular={() => (session ? vincularECarregar(codigoValido).catch((e) => toast.error(erroMsg(e))) : irParaConta("criar"))} />;
 }
 
 function Landing({ onCriar, onEntrar, onCodigo }: { onCriar: () => void; onEntrar: () => void; onCodigo: () => void }) {
@@ -175,9 +183,11 @@ function TelaCodigo({ modo, onEnviar, onVoltar }: { modo: "codigo" | "vincular";
 
 const corSituacao = { pago: "bg-success/10 text-success", atrasado: "bg-destructive/10 text-destructive", pendente: "bg-warning/10 text-warning" } as const;
 const rotuloSituacao = { pago: "Paga", atrasado: "Vencida", pendente: "A vencer" } as const;
-const rotuloParte: Record<string, string> = { juros: "Juros", principal: "Principal (amortização)", juros_atraso: "Juros por atraso", antecipacao: "Antecipação", credito: "Crédito" };
+const rotuloParte: Record<string, string> = { juros_periodo: "Juros do período", desconto: "Desconto", juros: "Juros", principal: "Principal (amortização)", juros_atraso: "Juros por atraso", antecipacao: "Antecipação", credito: "Crédito" };
 
-function Area({ area, vinculada, podeVincular, onVincular }: { area: AreaCliente; vinculada: boolean; podeVincular: boolean; onVincular: () => void }) {
+type Enviar = (d: { cobrancaId: string; valorJuros: number; valorAmortizacao: number; data: string; forma: FormaPagamento; arquivo: { nome: string; tipo: string; base64: string } }) => Promise<void>;
+
+function Area({ area, vinculada, podeVincular, onVincular, enviar }: { enviar: Enviar; area: AreaCliente; vinculada: boolean; podeVincular: boolean; onVincular: () => void }) {
   const ativos = area.contratos.filter((c) => c.ativo);
   const quitados = area.contratos.filter((c) => !c.ativo);
   const vencidas = ativos.flatMap((c) => c.cobrancas).filter((c) => c.situacao === "atrasado");
@@ -202,9 +212,9 @@ function Area({ area, vinculada, podeVincular, onVincular }: { area: AreaCliente
         {area.contratos.length === 0 && (
           <p className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">Nenhum contrato registrado ainda.</p>
         )}
-        {ativos.length > 0 && <Secao titulo={`Contratos ativos (${ativos.length})`}>{ativos.map((c) => <Contrato key={c.id} c={c} credor={area.credor} />)}</Secao>}
-        {quitados.length > 0 && <Secao titulo={`Contratos quitados (${quitados.length})`}>{quitados.map((c) => <Contrato key={c.id} c={c} credor={area.credor} />)}</Secao>}
-        <p className="px-2 text-center text-[11px] text-muted-foreground">Esta área só mostra o que o credor registrou. Pagamentos aparecem depois que ele confirma o recebimento.</p>
+        {ativos.length > 0 && <Secao titulo={`Contratos ativos (${ativos.length})`}>{ativos.map((c) => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
+        {quitados.length > 0 && <Secao titulo={`Contratos quitados (${quitados.length})`}>{quitados.map((c) => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
+        <p className="px-2 text-center text-[11px] text-muted-foreground">Esta área só mostra o que o credor registrou. Comprovantes enviados ficam aguardando o credor; o pagamento só conta depois que ele confirma o recebimento.</p>
       </main>
     </div>
   );
@@ -225,8 +235,9 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 
 type C = AreaCliente["contratos"][number];
 
-function Contrato({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
+function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; enviar: Enviar }) {
   const [aberto, setAberto] = useState(false);
+  const [informar, setInformar] = useState<C["cobrancas"][number] | null>(null);
   return (
     <div className="rounded-2xl border border-border bg-card">
       <button onClick={() => setAberto(!aberto)} className="flex w-full items-center gap-3 p-4 text-left">
@@ -256,7 +267,8 @@ function Contrato({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
             {c.cobrancas.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma cobrança registrada.</p>}
             <ul className="divide-y divide-border">
               {c.cobrancas.map((cb) => (
-                <li key={cb.mes} className="flex items-center justify-between py-2 text-xs">
+                <li key={cb.mes} className="py-2 text-xs">
+                  <div className="flex items-center justify-between">
                   <div>
                     <p className="font-medium capitalize">{nomeMes(cb.mes)}</p>
                     <p className="text-[11px] text-muted-foreground">
@@ -265,6 +277,24 @@ function Contrato({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
                     </p>
                   </div>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${corSituacao[cb.situacao]}`}>{rotuloSituacao[cb.situacao]}</span>
+                  </div>
+                  {c.comprovantes.filter((k) => k.cobrancaId === cb.id).map((k) => (
+                    <div key={k.id} className={`mt-1.5 rounded-lg p-2 text-[11px] ${k.status === "aguardando" ? "bg-warning/10" : k.status === "recusado" ? "bg-destructive/10" : "bg-success/10"}`}>
+                      <p className="font-semibold">
+                        {k.status === "aguardando" ? "Aguardando confirmação do credor" : k.status === "recusado" ? "Comprovante recusado" : "Recebimento confirmado"}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {brl(k.juros + k.amortizacao)} em {dataBR(k.data)} · {k.forma}{k.amortizacao > 0 ? ` · inclui ${brl(k.amortizacao)} de amortização` : ""}
+                      </p>
+                      {k.status === "recusado" && k.motivo && <p className="text-muted-foreground">Motivo: {k.motivo}</p>}
+                      {k.url && <a href={k.url} target="_blank" rel="noreferrer" className="text-primary">Ver comprovante enviado</a>}
+                    </div>
+                  ))}
+                  {c.ativo && cb.jurosRestantes > 0 && !c.comprovantes.some((k) => k.cobrancaId === cb.id && k.status === "aguardando") && (
+                    <button onClick={() => setInformar(cb)} className="mt-1.5 w-full rounded-lg border border-primary/40 py-1.5 text-[11px] font-semibold text-primary">
+                      Informar pagamento / enviar comprovante
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -299,6 +329,7 @@ function Contrato({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
           {c.ativo && <Amortizacao c={c} credor={credor} />}
         </div>
       )}
+      {informar && <InformarPagamento c={c} cb={informar} enviar={enviar} onFechar={() => setInformar(null)} />}
     </div>
   );
 }
@@ -331,5 +362,89 @@ function Amortizacao({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
       ) : <p className="text-muted-foreground">Fale com o credor para combinar a amortização.</p>}
       <p className="text-[11px] text-muted-foreground">Isto só abre uma conversa com o credor. Não é um pagamento: a amortização só vale depois que ele confirmar o recebimento.</p>
     </div>
+  );
+}
+
+const lerNumero = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
+const campo = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+
+function paraBase64(f: File) {
+  return new Promise<string>((ok, falha) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onerror = () => falha(new Error("Não foi possível ler o arquivo."));
+    r.readAsDataURL(f);
+  });
+}
+
+/** Só registra um pedido de confirmação; o credor decide se recebeu. */
+function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas"][number]; enviar: Enviar; onFechar: () => void }) {
+  const [juros, setJuros] = useState(String(cb.jurosRestantes).replace(".", ","));
+  const [amortizar, setAmortizar] = useState(false);
+  const [amort, setAmort] = useState(String(Math.round(cb.previsto * 200) / 100).replace(".", ","));
+  const [data, setData] = useState(hojeISO());
+  const [forma, setForma] = useState<FormaPagamento>("pix");
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const vJuros = lerNumero(juros);
+  const vAmort = amortizar ? lerNumero(amort) : 0;
+
+  const salvar = async () => {
+    const erro = erroComprovante({ jurosRestantes: cb.jurosRestantes, previsto: cb.previsto, valorJuros: vJuros, valorAmortizacao: vAmort, amortizacaoHabilitada: c.amortizacaoHabilitada });
+    if (erro) { toast.error(erro); return; }
+    if (!arquivo) { toast.error("Anexe o comprovante (imagem ou PDF)."); return; }
+    if (!(arquivo.type in TIPOS_COMPROVANTE)) { toast.error("Envie uma imagem (JPG, PNG, WEBP) ou um PDF."); return; }
+    if (arquivo.size > MAX_COMPROVANTE_BYTES) { toast.error("O arquivo precisa ter até 5 MB."); return; }
+    setEnviando(true);
+    try {
+      await enviar({ cobrancaId: cb.id, valorJuros: vJuros, valorAmortizacao: vAmort, data, forma, arquivo: { nome: arquivo.name, tipo: arquivo.type, base64: await paraBase64(arquivo) } });
+      toast.success("Comprovante enviado. Aguardando confirmação do credor.");
+      onFechar();
+    } catch (e) {
+      toast.error(erroMsg(e));
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Modal titulo={`Informar pagamento — ${nomeMes(cb.mes)}`} onFechar={onFechar}>
+      <p className="text-xs text-muted-foreground">Juros desta cobrança: <b>{brl(cb.previsto)}</b>{cb.jurosRestantes < cb.previsto && <> · faltam <b>{brl(cb.jurosRestantes)}</b></>}</p>
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Valor pago de juros (R$)</span>
+        <input value={juros} onChange={(e) => setJuros(e.target.value)} inputMode="decimal" className={campo} />
+      </label>
+      {c.amortizacaoHabilitada && (
+        <div className="space-y-2 rounded-lg border border-border p-2">
+          <label className="flex items-center gap-2 text-xs font-medium">
+            <input type="checkbox" checked={amortizar} onChange={(e) => setAmortizar(e.target.checked)} /> Também paguei amortização do principal
+          </label>
+          {amortizar && (
+            <>
+              <input value={amort} onChange={(e) => setAmort(e.target.value)} inputMode="decimal" className={campo} />
+              <p className="text-[11px] text-muted-foreground">Regras: juros do período pagos por inteiro e amortização mínima de {brl(cb.previsto * 2)}. Amortizar não quita o contrato.</p>
+            </>
+          )}
+        </div>
+      )}
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Data do pagamento</span>
+        <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} className={campo} />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Forma de pagamento</span>
+        <select value={forma} onChange={(e) => setForma(e.target.value as FormaPagamento)} className={campo}>
+          {Object.entries(FORMAS_PAGAMENTO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Comprovante (imagem ou PDF, até 5 MB)</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="w-full text-xs" />
+      </label>
+      <p className="text-xs font-semibold">Total informado: {brl(vJuros + vAmort)}</p>
+      <button disabled={enviando} onClick={salvar} className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60">
+        {enviando ? "Enviando…" : "Enviar comprovante"}
+      </button>
+      <p className="text-[11px] text-muted-foreground">O envio não marca a cobrança como paga. Ela só muda depois que o credor confirmar o recebimento.</p>
+    </Modal>
   );
 }

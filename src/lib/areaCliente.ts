@@ -41,3 +41,33 @@ export function aposFalha(falhas: number, agora = Date.now()) {
 }
 
 export const tokenLinkValido = (t: string) => /^[a-f0-9]{64}$/.test(t);
+
+// ---------- Comprovante enviado pelo cliente (só pedido; confirmação é do credor) ----------
+
+export const FORMAS_PAGAMENTO = { pix: "Pix", transferencia: "Transferência", dinheiro: "Dinheiro", boleto: "Boleto", outro: "Outro" } as const;
+export type FormaPagamento = keyof typeof FORMAS_PAGAMENTO;
+export const TIPOS_COMPROVANTE = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" } as const;
+export const MAX_COMPROVANTE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Confere o que o cliente informou contra as regras atuais. Retorna a mensagem de erro ou null.
+ * jurosRestantes = juros do período ainda não pagos na cobrança.
+ */
+export function erroComprovante(i: {
+  jurosRestantes: number;
+  previsto: number;
+  valorJuros: number;
+  valorAmortizacao: number;
+  amortizacaoHabilitada: boolean;
+}): string | null {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  if (!(i.valorJuros >= 0) || !(i.valorAmortizacao >= 0)) return "Valores inválidos.";
+  if (r(i.valorJuros + i.valorAmortizacao) <= 0) return "Informe o valor pago.";
+  if (r(i.valorJuros) > r(i.jurosRestantes)) return "O valor de juros é maior que o que falta nesta cobrança.";
+  if (i.valorAmortizacao > 0) {
+    if (!i.amortizacaoHabilitada) return "A amortização não está liberada neste empréstimo.";
+    if (r(i.valorJuros) < r(i.jurosRestantes)) return "Para amortizar, pague os juros do período por inteiro.";
+    if (r(i.valorAmortizacao) < r(2 * i.previsto)) return "Amortização mínima: duas vezes os juros do período.";
+  }
+  return null;
+}

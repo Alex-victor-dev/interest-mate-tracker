@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcessoRouteImport } from './routes/acesso'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as ComprovantesRouteImport } from './routes/comprovantes'
 import { Route as EmprestimosRouteImport } from './routes/emprestimos'
 import { Route as FormalizacaoRouteImport } from './routes/formalizacao'
 import { Route as ImportarRouteImport } from './routes/importar'
@@ -43,6 +44,11 @@ const AuthRoute = AuthRouteImport.update({
 const ClientesRoute = ClientesRouteImport.update({
   id: '/clientes',
   path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComprovantesRoute = ComprovantesRouteImport.update({
+  id: '/comprovantes',
+  path: '/comprovantes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmprestimosRoute = EmprestimosRouteImport.update({
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/acesso': typeof AcessoRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
+  '/comprovantes': typeof ComprovantesRoute
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/acesso': typeof AcessoRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
+  '/comprovantes': typeof ComprovantesRoute
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/acesso': typeof AcessoRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
+  '/comprovantes': typeof ComprovantesRoute
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/auth'
     | '/clientes'
+    | '/comprovantes'
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/auth'
     | '/clientes'
+    | '/comprovantes'
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/auth'
     | '/clientes'
+    | '/comprovantes'
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
@@ -212,6 +224,7 @@ export interface RootRouteChildren {
   AcessoRoute: typeof AcessoRoute
   AuthRoute: typeof AuthRoute
   ClientesRoute: typeof ClientesRoute
+  ComprovantesRoute: typeof ComprovantesRoute
   EmprestimosRoute: typeof EmprestimosRoute
   FormalizacaoRoute: typeof FormalizacaoRoute
   ImportarRoute: typeof ImportarRoute
@@ -253,6 +266,13 @@ declare module '@tanstack/react-router' {
       path: '/clientes'
       fullPath: '/clientes'
       preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comprovantes': {
+      id: '/comprovantes'
+      path: '/comprovantes'
+      fullPath: '/comprovantes'
+      preLoaderRoute: typeof ComprovantesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/emprestimos': {
@@ -340,6 +360,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcessoRoute: AcessoRoute,
   AuthRoute: AuthRoute,
   ClientesRoute: ClientesRoute,
+  ComprovantesRoute: ComprovantesRoute,
   EmprestimosRoute: EmprestimosRoute,
   FormalizacaoRoute: FormalizacaoRoute,
   ImportarRoute: ImportarRoute,

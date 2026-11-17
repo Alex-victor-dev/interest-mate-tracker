@@ -226,6 +226,92 @@ export type Database = {
           },
         ]
       }
+      comprovantes_pagamento: {
+        Row: {
+          caminho: string
+          cliente_id: string
+          cobranca_id: string
+          created_at: string
+          data_pagamento: string
+          emprestimo_id: string
+          forma: string
+          id: string
+          motivo_recusa: string | null
+          nome_arquivo: string
+          pagamento_id: string | null
+          revisado_em: string | null
+          status: string
+          user_id: string
+          valor_amortizacao: number
+          valor_juros: number
+        }
+        Insert: {
+          caminho: string
+          cliente_id: string
+          cobranca_id: string
+          created_at?: string
+          data_pagamento: string
+          emprestimo_id: string
+          forma: string
+          id?: string
+          motivo_recusa?: string | null
+          nome_arquivo: string
+          pagamento_id?: string | null
+          revisado_em?: string | null
+          status?: string
+          user_id: string
+          valor_amortizacao?: number
+          valor_juros?: number
+        }
+        Update: {
+          caminho?: string
+          cliente_id?: string
+          cobranca_id?: string
+          created_at?: string
+          data_pagamento?: string
+          emprestimo_id?: string
+          forma?: string
+          id?: string
+          motivo_recusa?: string | null
+          nome_arquivo?: string
+          pagamento_id?: string | null
+          revisado_em?: string | null
+          status?: string
+          user_id?: string
+          valor_amortizacao?: number
+          valor_juros?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comprovantes_pagamento_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comprovantes_pagamento_cobranca_id_fkey"
+            columns: ["cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "cobrancas_juros"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comprovantes_pagamento_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comprovantes_pagamento_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       credor_perfil: {
         Row: {
           chave_pix: string | null
@@ -849,10 +935,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirmar_comprovante: { Args: { _id: string }; Returns: string }
       efetivar_formalizacao: { Args: { _id: string }; Returns: string }
       estornar_pagamento: {
         Args: { _motivo: string; _pagamento_id: string }
         Returns: string
+      }
+      recusar_comprovante: {
+        Args: { _id: string; _motivo: string }
+        Returns: undefined
       }
       registrar_pagamento_partes: {
         Args: {

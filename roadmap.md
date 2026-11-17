@@ -20,3 +20,4 @@
 - [x] Vincular meu sócio no painel do sócio com taxa por empréstimo e capital separado; salvamento e leitura conferidos com conta conectada, vínculo de teste removido
 - [x] Revisão de permissões + bloqueio de vínculos entre credores + opções por cliente/empréstimo (sem telas)
 - [x] Área do cliente com link fixo e código por cliente (aguardando revisão)
+- [x] Comprovantes do cliente + revisão do credor (aguardando revisão)
