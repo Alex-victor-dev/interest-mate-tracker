@@ -27,6 +27,9 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const [modo, setModo] = useState<"entrar" | "criar">("entrar");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("modo") === "criar") setModo("criar");
+  }, []);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -36,7 +39,11 @@ function AuthPage() {
   useEffect(() => {
     if (!session) return;
     const convite = sessionStorage.getItem("convite");
-    if (convite) navigate({ to: "/convite/$token", params: { token: convite }, replace: true });
+    const retorno = sessionStorage.getItem("retorno");
+    if (retorno && /^\/f\/[\w-]+$/.test(retorno)) {
+      sessionStorage.removeItem("retorno");
+      window.location.replace(retorno);
+    } else if (convite) navigate({ to: "/convite/$token", params: { token: convite }, replace: true });
     else navigate({ to: "/", replace: true });
   }, [session, navigate]);
 
@@ -76,7 +83,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 font-sans">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Meu Controle de Empréstimos</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Juros em Dia</h1>
           <p className="text-xs text-muted-foreground">Gestão de Empréstimos</p>
         </div>
 
