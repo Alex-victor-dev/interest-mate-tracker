@@ -99,6 +99,13 @@
       "when": 1794848685631,
       "tag": "0013_base_juros_formalizacao",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794928680675,
+      "tag": "0014_historico_permissao_amortizacao",
+      "breakpoints": true
     }
   ]
 }

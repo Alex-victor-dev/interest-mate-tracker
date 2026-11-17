@@ -8,7 +8,7 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, definirAmortizacao, definirSocioEmprestimo, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
+import { atualizarJurosDiario, definirAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
 import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
@@ -52,6 +52,7 @@ function EmprestimosPage() {
   const amort = amortizacoes.data ?? [];
   const invalidar = useInvalidarTudo();
   const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: ativo });
+  const historicoAmort = useQuery({ queryKey: ["historico-amortizacao"], queryFn: listarHistoricoAmortizacao, enabled: ativo });
 
   if (carregando || !session) return <Carregando />;
   if (clientes.isLoading || emprestimos.isLoading || cobrancas.isLoading) return <Carregando />;
@@ -142,36 +143,39 @@ function EmprestimosPage() {
                   </button>
                 </div>
               )}
-              {!e.base_juros && (
-                <p className="mt-3 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
-                  Base dos juros: <b>não definida</b> · cálculo atual, sobre o valor original
-                </p>
-              )}
-              {e.base_juros && (
-                <div className="mt-3 rounded-lg border border-border px-3 py-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Base dos juros (contrato)</span>
-                    <span className="font-medium">{rotuloBaseJuros[e.base_juros]}</span>
-                  </div>
-                  {e.status === "ativo" && (
-                    <label className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-muted-foreground">Permitir amortização</span>
-                      <input
-                        type="checkbox"
-                        checked={!!e.amortizacao_habilitada}
-                        onChange={async (ev) => {
-                          try {
-                            await definirAmortizacao(e.id, ev.target.checked);
-                            invalidar();
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : "Não foi possível alterar.");
-                          }
-                        }}
-                      />
-                    </label>
-                  )}
+              <div className="mt-3 rounded-lg border border-border px-3 py-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Base dos juros (contrato)</span>
+                  <span className="font-medium">{e.base_juros ? rotuloBaseJuros[e.base_juros] : "Não definida · valor original"}</span>
                 </div>
-              )}
+                {e.status === "ativo" && (
+                  <label className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Permitir amortização</span>
+                    <input
+                      type="checkbox"
+                      checked={!!e.amortizacao_habilitada}
+                      onChange={async (ev) => {
+                        const ligar = ev.target.checked;
+                        try {
+                          await definirAmortizacao(e.id, ligar);
+                          invalidar();
+                          toast.success(ligar ? "Amortização liberada. O cliente já vê no mesmo link." : "Amortização suspensa. Nada já pago foi alterado.");
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Não foi possível alterar.");
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+                {(() => {
+                  const ult = (historicoAmort.data ?? []).find((h) => h.emprestimo_id === e.id);
+                  return ult ? (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Última alteração: {new Date(ult.created_at).toLocaleString("pt-BR")} · {ult.anterior ? "liberada" : "suspensa"} → {ult.novo ? "liberada" : "suspensa"}
+                    </p>
+                  ) : null;
+                })()}
+              </div>
               <button
                 onClick={() => setCapital(e)}
                 className="mt-3 flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-xs"

@@ -113,7 +113,7 @@ export const listarAmortizacoes = async (): Promise<Amortizacao[]> => {
   return (data ?? []).map((a) => ({ ...a, valor: Number(a.valor) }));
 };
 
-/** Liga/desliga a amortização de um empréstimo (só para contratos com base definida). */
+/** Liga/desliga a amortização; o banco registra no histórico quem mudou, quando e antes/depois. */
 export const definirAmortizacao = async (id: string, habilitada: boolean) => {
   const { error } = await supabase.from("emprestimos").update({ amortizacao_habilitada: habilitada }).eq("id", id);
   if (error) throw error;
@@ -402,4 +402,16 @@ export const definirSocioEmprestimo = async (id: string, socio_id: string | null
     .update({ socio_id, taxa_socio: socio_id ? taxa_socio : null })
     .eq("id", id);
   if (error) throw error;
+};
+
+export type MudancaAmortizacao = { emprestimo_id: string; anterior: boolean; novo: boolean; created_at: string };
+
+/** Histórico de liga/desliga da amortização (mais recente primeiro). */
+export const listarHistoricoAmortizacao = async (): Promise<MudancaAmortizacao[]> => {
+  const { data, error } = await supabase
+    .from("amortizacao_historico")
+    .select("emprestimo_id, anterior, novo, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
 };

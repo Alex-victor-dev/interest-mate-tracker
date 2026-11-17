@@ -12,7 +12,8 @@ import {
   type DadosCredor,
   type StatusFormalizacao,
 } from "./formalizacao";
-import type { BaseJuros } from "./baseJuros";
+import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
+import { mesAtual, somaMeses } from "./finance";
 import { gerarPdfPromissoria, novoToken, pareceAssinado, sha256 } from "./formalizacao.server";
 
 const BUCKET = "documentos";
@@ -62,8 +63,39 @@ export const obterFormalizacaoPublica = createServerFn({ method: "POST" })
       const { data: u } = await db.storage.from(BUCKET).createSignedUrl(f.pdf_gerado, 3600);
       pdfUrl = u?.signedUrl ?? null;
     }
+    // Disponibilidade atual da amortização, lida ao vivo do contrato (sem novo link).
+    let amortizacao: {
+      habilitada: boolean; base: BaseJuros | null; saldo: number; jurosMes: number; minimo: number; telefoneCredor: string | null;
+    } | null = null;
+    if (f.emprestimo_id && f.status === "CONCLUIDO") {
+      const { data: e } = await db
+        .from("emprestimos")
+        .select("id, status, valor_principal, taxa_juros_mensal, base_juros, amortizacao_habilitada")
+        .eq("id", f.emprestimo_id)
+        .eq("user_id", f.user_id)
+        .maybeSingle();
+      if (e && e.status === "ativo") {
+        const { data: partes } = await db
+          .from("pagamento_partes")
+          .select("emprestimo_id, valor, mes_referencia")
+          .eq("emprestimo_id", e.id)
+          .eq("tipo", "principal");
+        const amort = (partes ?? []).map((a) => ({ ...a, valor: Number(a.valor) }));
+        const emp = { ...e, valor_principal: Number(e.valor_principal), taxa_juros_mensal: Number(e.taxa_juros_mensal) };
+        const jurosMes = jurosDoPeriodo(emp, amort, somaMeses(mesAtual(), 1));
+        amortizacao = {
+          habilitada: !!e.amortizacao_habilitada,
+          base: (e.base_juros ?? null) as BaseJuros | null,
+          saldo: saldoDevedor(emp, amort),
+          jurosMes,
+          minimo: Math.round(jurosMes * 300) / 100,
+          telefoneCredor: credor.telefone ?? null,
+        };
+      }
+    }
     return {
       status,
+      amortizacao,
       expiraEm: f.expira_em,
       credor: { nome: credor.nome, cidade: credor.cidade ?? null },
       valor: Number(f.valor_principal),

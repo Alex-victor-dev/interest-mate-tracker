@@ -133,6 +133,7 @@ function PaginaCliente() {
   if (d.status === "EXPIRADO") return <Tela titulo="Link expirado" texto="O prazo deste link terminou. Peça um novo link ao credor." />;
   if (d.status === "CANCELADO") return <Tela titulo="Formalização cancelada" texto="Esta proposta foi cancelada pelo credor." />;
   if (d.status === "REJEITADO") return <Tela titulo="Formalização não aprovada" texto="O credor não aprovou esta formalização. Entre em contato com ele." />;
+  if (d.amortizacao) return <ContratoAtivo credor={d.credor.nome} a={d.amortizacao} />;
   if (!["LINK_GERADO", "AGUARDANDO_PREENCHIMENTO", "AGUARDANDO_ASSINATURA_CLIENTE"].includes(d.status))
     return (
       <Tela
@@ -349,6 +350,59 @@ function Tela({ titulo, texto, ok }: { titulo: string; texto: string; ok?: boole
         {ok && <CheckCircle2 className="mx-auto mb-3 size-10 text-success" />}
         <h1 className="text-base font-bold">{titulo}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{texto}</p>
+      </div>
+    </div>
+  );
+}
+
+type InfoAmortizacao = {
+  habilitada: boolean;
+  base: "valor_original" | "saldo_devedor" | null;
+  saldo: number;
+  jurosMes: number;
+  minimo: number;
+  telefoneCredor: string | null;
+};
+
+/** Contrato assinado: mostra a disponibilidade atual da amortização, sempre pelo mesmo link. */
+function ContratoAtivo({ credor, a }: { credor: string; a: InfoAmortizacao }) {
+  const fone = (a.telefoneCredor ?? "").replace(/\D/g, "");
+  const msg = `Olá, ${credor}! Quero fazer uma amortização do meu empréstimo. Pelas regras, pago os juros do mês (${brl(a.jurosMes)}) e pelo menos ${brl(a.minimo - a.jurosMes)} de principal (total mínimo ${brl(a.minimo)}).`;
+  const link = fone ? `https://wa.me/${fone.length <= 11 ? "55" + fone : fone}?text=${encodeURIComponent(msg)}` : null;
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6 font-sans text-foreground">
+      <div className="w-full max-w-sm space-y-3 rounded-xl border border-border bg-card p-6">
+        <CheckCircle2 className="mx-auto size-10 text-success" />
+        <h1 className="text-center text-base font-bold">Contrato ativo com {credor}</h1>
+        <p className="text-center text-sm text-muted-foreground">Saldo do principal: <b className="text-foreground">{brl(a.saldo)}</b></p>
+        {a.habilitada ? (
+          <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
+            <p className="font-semibold text-success">Amortização liberada pelo credor</p>
+            <p>Você pode pagar uma parte do principal junto com os juros do mês. Regras:</p>
+            <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+              <li>Primeiro os juros do mês, por inteiro ({brl(a.jurosMes)}).</li>
+              <li>Amortização mínima de 2× os juros ({brl(a.minimo - a.jurosMes)}); total mínimo {brl(a.minimo)}.</li>
+              <li>Amortizar não quita o contrato: ele continua até você pagar o restante.</li>
+              <li>
+                {a.base === "saldo_devedor"
+                  ? "Os juros dos próximos meses passam a ser calculados sobre o saldo que sobrar."
+                  : "Os juros continuam calculados sobre o valor original do empréstimo, como no contrato."}
+              </li>
+              <li>Juros já cobrados não mudam.</li>
+            </ul>
+            {link ? (
+              <a href={link} target="_blank" rel="noreferrer" className="mt-1 block rounded-lg bg-primary py-2 text-center text-sm font-semibold text-primary-foreground">
+                Quero amortizar
+              </a>
+            ) : (
+              <p className="text-muted-foreground">Fale com o credor para combinar a amortização.</p>
+            )}
+          </div>
+        ) : (
+          <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+            A amortização não está disponível neste contrato no momento. Se quiser pagar parte do principal, converse com o credor.
+          </p>
+        )}
       </div>
     </div>
   );

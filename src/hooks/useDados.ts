@@ -78,6 +78,7 @@ export function useInvalidarTudo() {
     queryClient.invalidateQueries({ queryKey: ["cobrancas"] });
     queryClient.invalidateQueries({ queryKey: ["documentos"] });
     queryClient.invalidateQueries({ queryKey: ["amortizacoes"] });
+    queryClient.invalidateQueries({ queryKey: ["historico-amortizacao"] });
   };
 }
 

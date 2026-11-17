@@ -14,6 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      amortizacao_historico: {
+        Row: {
+          alterado_por: string | null
+          anterior: boolean
+          created_at: string
+          emprestimo_id: string
+          id: string
+          novo: boolean
+          user_id: string
+        }
+        Insert: {
+          alterado_por?: string | null
+          anterior: boolean
+          created_at?: string
+          emprestimo_id: string
+          id?: string
+          novo: boolean
+          user_id: string
+        }
+        Update: {
+          alterado_por?: string | null
+          anterior?: boolean
+          created_at?: string
+          emprestimo_id?: string
+          id?: string
+          novo?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "amortizacao_historico_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: false
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       capital_disponivel: {
         Row: {
           created_at: string
