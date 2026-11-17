@@ -9,7 +9,8 @@ import { PedidosEmprestimo } from "@/components/PedidosEmprestimo";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { RelatorioMes } from "@/components/RelatorioMes";
 import { Button } from "@/components/ui/button";
-import { useProtegido } from "@/hooks/useAuth";
+import { useAuth, useProtegido } from "@/hooks/useAuth";
+import { Landing } from "@/components/Landing";
 import { useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, usePerfilCredor, useSincronizacao } from "@/hooks/useDados";
 import { brl, dataBR, hojeISO, mesAtual, nomeMes, resumoJurosMes, somaMeses, statusCobranca, valorComAtraso, type Cobranca } from "@/lib/finance";
 import { diasParaLembrete, linkLembrete, mensagemLembrete, telefoneWhatsApp } from "@/lib/lembretes";
@@ -18,16 +19,22 @@ import { chavePixValida, gerarPix } from "@/lib/pix";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Painel — Meu Controle de Empréstimos" },
-      { name: "description", content: "Resumo de clientes, valores emprestados, recebidos, em aberto e vencidos." },
-      { property: "og:title", content: "Painel — Meu Controle de Empréstimos" },
-      { property: "og:description", content: "Resumo financeiro dos seus empréstimos pessoais." },
+      { title: "Juros em Dia — Seus empréstimos organizados" },
+      { name: "description", content: "Organize clientes, empréstimos, contratos, cobranças e pagamentos em um só lugar." },
+      { property: "og:title", content: "Juros em Dia — Seus empréstimos organizados" },
+      { property: "og:description", content: "Clientes, contratos, cobranças e pagamentos de quem empresta dinheiro, em um só lugar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Painel,
+  component: Inicio,
 });
+
+function Inicio() {
+  const { session, carregando } = useAuth();
+  if (carregando) return <Carregando />;
+  return session ? <Painel /> : <Landing />;
+}
 
 function Painel() {
   const { session, carregando } = useProtegido();

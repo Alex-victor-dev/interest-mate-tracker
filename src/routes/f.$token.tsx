@@ -14,6 +14,8 @@ import {
 } from "@/lib/formalizacao.functions";
 import { rotuloBaseJuros, textoBaseJuros } from "@/lib/baseJuros";
 import { brl, dataBR } from "@/lib/finance";
+import { supabase } from "@/integrations/supabase/client";
+import { Convite } from "@/components/Convite";
 
 export const Route = createFileRoute("/f/$token")({
   head: () => ({
@@ -66,6 +68,21 @@ function PaginaCliente() {
   const [lendo, setLendo] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [liberado, setLiberado] = useState(false);
+  useEffect(() => {
+    if (sessionStorage.getItem(`acesso:${token}`)) return setLiberado(true);
+    supabase.auth.getSession().then(({ data }) => data.session && setLiberado(true));
+  }, [token]);
+  const continuarComCodigo = () => {
+    sessionStorage.setItem(`acesso:${token}`, "1");
+    setLiberado(true);
+  };
+  const criarConta = () => {
+    sessionStorage.setItem(`acesso:${token}`, "1");
+    sessionStorage.setItem("retorno", `/f/${token}`);
+    window.location.assign("/auth?modo=criar");
+  };
+
   const carregar = () =>
     obter({ data: { token } })
       .then((r) => {
@@ -74,9 +91,9 @@ function PaginaCliente() {
       })
       .catch((e: Error) => setErroCarga(e.message));
   useEffect(() => {
-    carregar();
+    if (liberado) carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, liberado]);
 
   const editar = (k: keyof DadosCliente, v: string) => {
     const novo = { ...cliente, [k]: v };
@@ -102,6 +119,7 @@ function PaginaCliente() {
     }
   };
 
+  if (!liberado) return <Convite onCodigo={continuarComCodigo} onConta={criarConta} />;
   if (erroCarga)
     return (
       <Tela titulo="Link indisponível" texto={erroCarga} />

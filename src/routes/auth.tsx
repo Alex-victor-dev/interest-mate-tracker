@@ -27,6 +27,9 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const [modo, setModo] = useState<"entrar" | "criar">("entrar");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("modo") === "criar") setModo("criar");
+  }, []);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -36,7 +39,11 @@ function AuthPage() {
   useEffect(() => {
     if (!session) return;
     const convite = sessionStorage.getItem("convite");
-    if (convite) navigate({ to: "/convite/$token", params: { token: convite }, replace: true });
+    const retorno = sessionStorage.getItem("retorno");
+    if (retorno && /^\/f\/[\w-]+$/.test(retorno)) {
+      sessionStorage.removeItem("retorno");
+      window.location.replace(retorno);
+    } else if (convite) navigate({ to: "/convite/$token", params: { token: convite }, replace: true });
     else navigate({ to: "/", replace: true });
   }, [session, navigate]);
 
