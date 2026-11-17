@@ -45,7 +45,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-background pb-24 font-sans text-foreground">
       <header className="sticky top-0 z-10 border-b border-border bg-card px-4 py-3">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               Meu Controle de Empréstimos
@@ -53,7 +53,7 @@ export function AppShell({
             <h1 className="text-lg font-bold tracking-tight">{titulo}</h1>
             <p className="text-xs text-muted-foreground">{subtitulo}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
           <Link to="/comprovantes" className="relative flex h-9 items-center whitespace-nowrap rounded-full border border-border bg-muted px-3 text-xs font-semibold">
             Comprovantes
             {(comprovantes.data ?? 0) > 0 && (
