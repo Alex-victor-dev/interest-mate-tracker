@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 /** Cria um repasse: dinheiro entregue a um intermediário que paga juros mensais. */
 export const criarRepasse = async (input: {
+  cliente_id?: string | null;
   intermediario: string;
   telefone: string;
   cliente_final: string;
@@ -17,8 +18,16 @@ export const criarRepasse = async (input: {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error("Sessão expirada");
   const nome = input.intermediario.trim();
-  const { data: achado } = await supabase.from("clientes").select("id").ilike("nome", nome).limit(1).maybeSingle();
-  let clienteId = achado?.id;
+  let clienteId: string | undefined;
+  if (input.cliente_id) {
+    const { data: selecionado, error } = await supabase.from("clientes").select("id").eq("id", input.cliente_id).maybeSingle();
+    if (error) throw error;
+    if (!selecionado) throw new Error("Cliente selecionado não encontrado.");
+    clienteId = selecionado.id;
+  } else {
+    const { data: achado } = await supabase.from("clientes").select("id").ilike("nome", nome).limit(1).maybeSingle();
+    clienteId = achado?.id;
+  }
   if (!clienteId) {
     const { data: novo, error } = await supabase
       .from("clientes")

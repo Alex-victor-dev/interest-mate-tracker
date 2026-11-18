@@ -22,3 +22,4 @@
 - [x] Área do cliente com link fixo e código por cliente (aguardando revisão)
 - [x] Comprovantes do cliente + revisão do credor (aguardando revisão)
 - [x] Novo empréstimo para cliente já cadastrado, reutilizando a formalização sem duplicar o cliente
+- [ ] Lançar empréstimo passado pela ficha do cliente usando o fluxo de Repasse
