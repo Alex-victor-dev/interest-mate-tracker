@@ -120,6 +120,27 @@
       "when": 1794935041290,
       "tag": "0016_comprovantes_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795006730704,
+      "tag": "0017_vincular_formalizacao_cliente_existente",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795006838319,
+      "tag": "0018_completar_cpf_cliente_vinculado",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795006899878,
+      "tag": "0019_validar_cpf_ao_vincular_cliente",
+      "breakpoints": true
     }
   ]
 }
