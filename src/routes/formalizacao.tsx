@@ -263,7 +263,7 @@ function NovaProposta({ cidade, clientes, clienteInicial, onCriada }: { cidade: 
           <option value="">Novo cliente — ele preencherá os dados pelo link</option>
           {clientes.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.nome}{c.cpf ? ` · CPF ${formatarCpf(c.cpf)}` : " · CPF será informado no link"}
+              {c.nome}{c.cpf && cpfValido(c.cpf) ? ` · CPF ${formatarCpf(c.cpf)}` : c.cpf ? " · CPF será corrigido no link" : " · CPF será informado no link"}
             </option>
           ))}
         </select>
@@ -271,7 +271,7 @@ function NovaProposta({ cidade, clientes, clienteInicial, onCriada }: { cidade: 
       {clienteId && (
         <p className="rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">
           O novo contrato será ligado a esta mesma ficha. Nenhum cliente duplicado será criado.
-          {!clientes.find((c) => c.id === clienteId)?.cpf && " O CPF informado no link completará esta ficha."}
+          {!cpfValido(clientes.find((c) => c.id === clienteId)?.cpf ?? "") && " O CPF informado no link completará ou corrigirá esta ficha."}
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
