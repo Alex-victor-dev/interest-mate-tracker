@@ -85,6 +85,12 @@ export function rgValido(rg: string) {
 export const formatarCpf = (cpf: string) =>
   soDig(cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 
+/** Uma proposta ligada a um cadastro existente deve conservar exatamente o CPF desse cadastro. */
+export const cpfVinculadoConfere = (cpfCadastro: string | null | undefined, cpfProposta: string) => {
+  const cadastro = soDig(cpfCadastro ?? "");
+  return cadastro.length === 11 && cadastro === soDig(cpfProposta);
+};
+
 export function validarCliente(c: Partial<DadosCliente>): string | null {
   if (!c.nome || c.nome.trim().split(/\s+/).length < 2) return "Informe o nome completo.";
   if (!cpfValido(c.cpf ?? "")) return "CPF inválido.";

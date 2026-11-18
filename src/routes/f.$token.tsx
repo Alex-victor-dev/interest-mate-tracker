@@ -151,7 +151,7 @@ function PaginaCliente() {
     if (!doc) return;
     const novo = { ...cliente };
     if (doc.nome) novo.nome = doc.nome.toLowerCase().replace(/(^|\s)\S/g, (l) => l.toUpperCase());
-    if (doc.cpf && doc.cpfValido) novo.cpf = doc.cpf;
+    if (doc.cpf && doc.cpfValido && !d.cpfFixo) novo.cpf = doc.cpf;
     if (doc.rg && rgValido(doc.rg)) novo.rg = doc.rg;
     if (doc.nascimento) novo.nascimento = doc.nascimento;
     setCliente(novo);
@@ -198,9 +198,12 @@ function PaginaCliente() {
                   type={c.tipo ?? "text"}
                   inputMode={c.modo}
                   value={cliente[c.k]}
+                  disabled={c.k === "cpf" && d.cpfFixo}
                   onChange={(e) => editar(c.k, e.target.value)}
                   className={`mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm ${campoInvalido(c.k) ? "border-destructive" : "border-border"}`}
                 />
+                {c.k === "cpf" && d.cpfFixo && <span className="mt-1 block text-[10px] text-muted-foreground">CPF já identificado pelo credor para vincular este contrato à sua ficha.</span>}
+                {c.k === "cpf" && d.clienteVinculado && !d.cpfFixo && <span className="mt-1 block text-[10px] text-muted-foreground">Informe seu CPF para completar a ficha já identificada pelo credor.</span>}
                 {campoInvalido(c.k) && <span className="mt-1 block text-[10px] text-destructive">{c.k === "cpf" ? "CPF inválido — confira os números." : c.k === "rg" ? "RG inválido — confira os números." : "Telefone inválido."}</span>}
               </label>
             ))}

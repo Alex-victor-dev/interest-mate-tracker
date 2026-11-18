@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, KeyRound, Pencil, Trash2 } from "lucide-react";
+import { FileText, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { AcessoClienteDialog } from "@/components/AcessoClienteDialog";
 import { Modal } from "@/components/Modal";
 import { useState } from "react";
@@ -177,9 +177,16 @@ function ClientesPage() {
                       </button>
                     ))}
                   </div>
+                  <Link
+                    to="/formalizacao"
+                    search={{ nova: true, cliente: c.id }}
+                    className="flex w-full items-center justify-center gap-1 rounded-lg bg-primary py-2 text-xs font-semibold text-primary-foreground"
+                  >
+                    <Plus className="size-3.5" /> Novo empréstimo
+                  </Link>
                   <button
                     onClick={() => setAcessoDe({ id: c.id, nome: c.nome, telefone: c.telefone })}
-                    className="flex w-full items-center justify-center gap-1 rounded-lg bg-primary py-2 text-xs font-semibold text-primary-foreground"
+                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-border py-2 text-xs font-semibold"
                   >
                     <KeyRound className="size-3.5" /> Gerar acesso do cliente
                   </button>

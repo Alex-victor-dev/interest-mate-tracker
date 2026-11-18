@@ -21,3 +21,4 @@
 - [x] Revisão de permissões + bloqueio de vínculos entre credores + opções por cliente/empréstimo (sem telas)
 - [x] Área do cliente com link fixo e código por cliente (aguardando revisão)
 - [x] Comprovantes do cliente + revisão do credor (aguardando revisão)
+- [x] Novo empréstimo para cliente já cadastrado, reutilizando a formalização sem duplicar o cliente

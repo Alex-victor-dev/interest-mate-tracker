@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { cpfValido, statusEfetivo, validarCliente, valorPorExtenso } from "./formalizacao";
+import { cpfValido, cpfVinculadoConfere, statusEfetivo, validarCliente, valorPorExtenso } from "./formalizacao";
 
 describe("formalização", () => {
   it("valida CPF pelos dígitos verificadores", () => {
     expect(cpfValido("529.982.247-25")).toBe(true);
     expect(cpfValido("529.982.247-24")).toBe(false);
     expect(cpfValido("111.111.111-11")).toBe(false);
+  });
+  it("mantém a proposta no cliente selecionado somente com o mesmo CPF", () => {
+    expect(cpfVinculadoConfere("529.982.247-25", "52998224725")).toBe(true);
+    expect(cpfVinculadoConfere("529.982.247-25", "529.982.247-25")).toBe(true);
+    expect(cpfVinculadoConfere("529.982.247-25", "11144477735")).toBe(false);
+    expect(cpfVinculadoConfere(null, "52998224725")).toBe(false);
   });
   it("escreve valores por extenso", () => {
     expect(valorPorExtenso(1000)).toBe("mil reais");

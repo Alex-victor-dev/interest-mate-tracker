@@ -936,6 +936,7 @@ export type Database = {
     }
     Functions: {
       confirmar_comprovante: { Args: { _id: string }; Returns: string }
+      cpf_valido_sql: { Args: { _cpf: string }; Returns: boolean }
       efetivar_formalizacao: { Args: { _id: string }; Returns: string }
       estornar_pagamento: {
         Args: { _motivo: string; _pagamento_id: string }

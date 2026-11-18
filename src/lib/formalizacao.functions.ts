@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ETAPAS_CLIENTE,
+  cpfValido,
+  cpfVinculadoConfere,
   soDig,
   statusEfetivo,
   validarCliente,
@@ -107,6 +109,8 @@ export const obterFormalizacaoPublica = createServerFn({ method: "POST" })
       condicoes: f.condicoes,
       baseJuros: (f.base_juros ?? null) as BaseJuros | null,
       cliente: (ETAPAS_CLIENTE.includes(status) ? f.cliente : {}) as Partial<DadosCliente>,
+      clienteVinculado: !!f.cliente_id,
+      cpfFixo: !!f.cliente_id && cpfValido((f.cliente as Partial<DadosCliente>).cpf ?? ""),
       anexos: f.anexos.length,
       pdfUrl,
     };
@@ -129,6 +133,18 @@ export const salvarProgresso = createServerFn({ method: "POST" })
     const { db, f } = await carregar(data.token);
     exigirEtapaCliente(f);
     const cliente = { ...data.cliente, cpf: soDig(data.cliente.cpf), cep: soDig(data.cliente.cep) };
+    if (f.cliente_id) {
+      const { data: vinculado } = await db.from("clientes").select("cpf").eq("id", f.cliente_id).eq("user_id", f.user_id).maybeSingle();
+      if (!vinculado) throw new Error("O cliente selecionado não foi encontrado.");
+      const cpfCadastroValido = cpfValido(vinculado.cpf ?? "");
+      if (cpfCadastroValido && !cpfVinculadoConfere(vinculado.cpf, cliente.cpf))
+        throw new Error("Esta proposta pertence a um cliente já cadastrado. O CPF deve ser o mesmo dessa ficha.");
+      if (!cpfCadastroValido) {
+        if (!cpfValido(cliente.cpf)) throw new Error("Informe um CPF válido para completar a ficha deste cliente.");
+        const { data: duplicado } = await db.from("clientes").select("id").eq("user_id", f.user_id).eq("cpf", cliente.cpf).neq("id", f.cliente_id).maybeSingle();
+        if (duplicado) throw new Error("Este CPF já pertence a outro cliente. Avise o credor para corrigir a seleção.");
+      }
+    }
     // Alterar dados invalida a promissória já gerada
     const { error } = await db
       .from("formalizacoes")
@@ -245,6 +261,7 @@ export const criarFormalizacao = createServerFn({ method: "POST" })
         local: z.string().max(120),
         validadeDias: z.number().int().min(1).max(60),
         baseJuros: z.enum(["valor_original", "saldo_devedor"]),
+        clienteId: z.string().uuid().nullable().optional(),
       })
       .parse(d),
   )
@@ -253,6 +270,17 @@ export const criarFormalizacao = createServerFn({ method: "POST" })
     if (data.dataVencimento < data.dataInicio) throw new Error("O vencimento deve ser depois da data de início.");
     const { data: credor } = await supabase.from("credor_perfil").select("*").eq("user_id", userId).maybeSingle();
     if (!credor) throw new Error("Preencha seus dados de credor primeiro.");
+    let vinculado: { id: string; nome: string; cpf: string | null; telefone: string | null } | null = null;
+    if (data.clienteId) {
+      const { data: cliente } = await supabase
+        .from("clientes")
+        .select("id, nome, cpf, telefone")
+        .eq("id", data.clienteId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!cliente) throw new Error("Cliente não encontrado.");
+      vinculado = cliente;
+    }
     const token = novoToken();
     const { data: f, error } = await supabase
       .from("formalizacoes")
@@ -268,6 +296,8 @@ export const criarFormalizacao = createServerFn({ method: "POST" })
         condicoes: data.condicoes || null,
         base_juros: data.baseJuros,
         local_emissao: data.local || credor.cidade,
+        cliente_id: vinculado?.id ?? null,
+        cliente: vinculado ? { nome: vinculado.nome, cpf: cpfValido(vinculado.cpf ?? "") ? vinculado.cpf : "", telefone: vinculado.telefone ?? "" } : {},
         credor: { nome: credor.nome, cpf: credor.cpf, rg: credor.rg, endereco: credor.endereco, cidade: credor.cidade, telefone: credor.telefone, email: credor.email },
       })
       .select("id")

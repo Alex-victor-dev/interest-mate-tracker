@@ -8,10 +8,10 @@ import { toast } from "sonner";
 import { AppShell, Carregando } from "@/components/AppShell";
 import { Modal } from "@/components/Modal";
 import { useProtegido } from "@/hooks/useAuth";
-import { useInvalidarTudo } from "@/hooks/useDados";
+import { useClientes, useInvalidarTudo } from "@/hooks/useDados";
 import { supabase } from "@/integrations/supabase/client";
 import { urlDocumento } from "@/lib/db";
-import { brl, dataBR, hojeISO } from "@/lib/finance";
+import { brl, dataBR, hojeISO, primeiroMes, vencimentoDoMes } from "@/lib/finance";
 import {
   cpfValido,
   formatarCpf,
@@ -26,6 +26,10 @@ import { criarFormalizacao, enviarAssinadoCredor, renovarLink } from "@/lib/form
 import { chavePixValida, rotuloChavePix } from "@/lib/pix";
 
 export const Route = createFileRoute("/formalizacao")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...(search["nova"] === "1" || search["nova"] === true ? { nova: true } : {}),
+    ...(typeof search["cliente"] === "string" ? { cliente: search["cliente"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Formalização digital — Meu Controle de Empréstimos" },
@@ -57,18 +61,20 @@ type F = Awaited<ReturnType<typeof listar>>[number];
 
 function FormalizacaoPage() {
   const { session, carregando } = useProtegido();
-  const [aba, setAba] = useState<Aba>("pendentes");
+  const params = Route.useSearch();
+  const [aba, setAba] = useState<Aba>(params.nova ? "nova" : "pendentes");
   const [busca, setBusca] = useState("");
   const [aberta, setAberta] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const lista = useQuery({ queryKey: ["formalizacoes"], queryFn: listar, enabled: !!session });
+  const clientes = useClientes(!!session);
   const credor = useQuery({
     queryKey: ["credor"],
     enabled: !!session,
     queryFn: async () => (await supabase.from("credor_perfil").select("*").maybeSingle()).data,
   });
 
-  if (carregando || !session || lista.isLoading || credor.isLoading) return <Carregando />;
+  if (carregando || !session || lista.isLoading || clientes.isLoading || credor.isLoading) return <Carregando />;
 
   const todas = (lista.data ?? []).map((f) => ({ ...f, efetivo: statusEfetivo(f.status as StatusFormalizacao, f.expira_em) }));
   const q = busca.trim().toLowerCase();
@@ -107,7 +113,7 @@ function FormalizacaoPage() {
       {aba === "nova" ? (
         <>
           <CredorForm atual={credor.data} />
-          {credor.data && <NovaProposta cidade={credor.data.cidade ?? ""} onCriada={(t) => setLink(linkDe(t))} />}
+          {credor.data && <NovaProposta cidade={credor.data.cidade ?? ""} clientes={clientes.data ?? []} clienteInicial={params.cliente ?? ""} onCriada={(t) => setLink(linkDe(t))} />}
         </>
       ) : (
         <>
@@ -217,9 +223,10 @@ function CredorForm({ atual }: { atual: Credor }) {
   );
 }
 
-function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: string) => void }) {
+function NovaProposta({ cidade, clientes, clienteInicial, onCriada }: { cidade: string; clientes: { id: string; nome: string; cpf: string | null }[]; clienteInicial: string; onCriada: (token: string) => void }) {
   const criar = useServerFn(criarFormalizacao);
   const qc = useQueryClient();
+  const [clienteId, setClienteId] = useState(clienteInicial);
   const [v, setV] = useState({ valor: "", taxa: "", dataInicio: hojeISO(), dataVencimento: "", dia: String(Number(hojeISO().slice(8, 10))), condicoes: "", local: cidade, validade: "7" });
   const [base, setBase] = useState<BaseJuros | "">("");
   const [ocupado, setOcupado] = useState(false);
@@ -231,7 +238,7 @@ function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: 
     setOcupado(true);
     try {
       const r = await criar({
-        data: { valor, taxa, dataInicio: v.dataInicio, dataVencimento: v.dataVencimento, diaVencimento: Number(v.dia), condicoes: v.condicoes, local: v.local, validadeDias: Number(v.validade), baseJuros: base },
+        data: { valor, taxa, dataInicio: v.dataInicio, dataVencimento: v.dataVencimento, diaVencimento: Number(v.dia), condicoes: v.condicoes, local: v.local, validadeDias: Number(v.validade), baseJuros: base, clienteId: clienteId || null },
       });
       qc.invalidateQueries({ queryKey: ["formalizacoes"] });
       onCriada(r.token);
@@ -250,6 +257,23 @@ function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: 
   return (
     <section className="space-y-2 rounded-xl border border-border bg-card p-4">
       <h2 className="text-sm font-bold">Nova proposta</h2>
+      <label className="block text-[11px] font-semibold text-muted-foreground">
+        Cliente já cadastrado (opcional)
+        <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} className={inp}>
+          <option value="">Novo cliente — ele preencherá os dados pelo link</option>
+          {clientes.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}{c.cpf ? ` · CPF ${formatarCpf(c.cpf)}` : " · CPF será informado no link"}
+            </option>
+          ))}
+        </select>
+      </label>
+      {clienteId && (
+        <p className="rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">
+          O novo contrato será ligado a esta mesma ficha. Nenhum cliente duplicado será criado.
+          {!clientes.find((c) => c.id === clienteId)?.cpf && " O CPF informado no link completará esta ficha."}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         {campo("valor", "Valor principal (R$)", "text", "decimal")}
         {campo("taxa", "Juros ao mês (%)", "text", "decimal")}
@@ -259,6 +283,11 @@ function NovaProposta({ cidade, onCriada }: { cidade: string; onCriada: (token: 
         {campo("validade", "Link válido por (dias)", "text", "numeric")}
       </div>
       <p className="text-[11px] text-muted-foreground">Periodicidade dos juros: mensal.</p>
+      {v.dataInicio && Number(v.dia) >= 1 && Number(v.dia) <= 31 && (
+        <p className="rounded-lg bg-muted p-2 text-[11px]">
+          Primeiro vencimento dos juros: <b>{dataBR(vencimentoDoMes(primeiroMes({ data_emprestimo: v.dataInicio, dia_vencimento: Number(v.dia) }), Number(v.dia)))}</b>
+        </p>
+      )}
       <fieldset className="space-y-1">
         <legend className="text-[11px] font-semibold text-muted-foreground">Base de cálculo dos juros</legend>
         {(["valor_original", "saldo_devedor"] as const).map((b) => (
