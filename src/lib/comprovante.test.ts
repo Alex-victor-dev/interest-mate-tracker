@@ -15,3 +15,11 @@ describe("comprovante do cliente", () => {
     expect(erroComprovante({ ...base, amortizacaoHabilitada: true, valorAmortizacao: 200 })).toBeNull();
   });
 });
+
+import { minimoAmortizacao } from "./areaCliente";
+describe("mínimo de amortização configurável", () => {
+  it("padrão é 2× os juros", () => expect(minimoAmortizacao(null, null, 100)).toBe(200));
+  it("percentual dos juros", () => expect(minimoAmortizacao("percentual_juros", 50, 100)).toBe(50));
+  it("valor fixo", () => expect(minimoAmortizacao("valor", 300, 100)).toBe(300));
+  it("recusa abaixo do mínimo fixo", () => expect(erroComprovante({ jurosRestantes: 100, previsto: 100, valorJuros: 100, valorAmortizacao: 250, amortizacaoHabilitada: true, minimoAmortizacao: 300 })).not.toBeNull());
+});

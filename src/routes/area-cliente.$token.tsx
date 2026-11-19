@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/useAuth";
 import { Modal } from "@/components/Modal";
-import { erroComprovante, FORMAS_PAGAMENTO, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, type FormaPagamento } from "@/lib/areaCliente";
+import { minimoAmortizacao, erroComprovante, FORMAS_PAGAMENTO, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, type FormaPagamento } from "@/lib/areaCliente";
 import { areaPorCodigo, areaPorConta, enviarComprovantePorCodigo, enviarComprovantePorConta, vincularContaCliente, type AreaCliente } from "@/lib/areaCliente.functions";
 import { rotuloBaseJuros } from "@/lib/baseJuros";
 import { brl, dataBR, hojeISO, nomeMes } from "@/lib/finance";
@@ -341,8 +341,8 @@ function Info({ r, v, destaque }: { r: string; v: string; destaque?: boolean }) 
 /** Só aparece quando o credor liberou; o botão é um pedido pelo WhatsApp, não um pagamento. */
 function Amortizacao({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
   if (!c.amortizacaoHabilitada) return null;
-  const minimoPrincipal = Math.round(c.jurosMes * 200) / 100;
-  const total = Math.round(c.jurosMes * 300) / 100;
+  const minimoPrincipal = minimoAmortizacao(c.minimoTipo, c.minimoValor, c.jurosMes);
+  const total = Math.round((c.jurosMes + minimoPrincipal) * 100) / 100;
   const fone = telefoneWhatsApp(credor.telefone);
   const msg = `Olá, ${credor.nome}! Quero combinar uma amortização do meu empréstimo de ${brl(c.valorOriginal)}. Pelas regras, pago os juros do período (${brl(c.jurosMes)}) e pelo menos ${brl(minimoPrincipal)} de principal (total mínimo ${brl(total)}).`;
   return (
@@ -381,7 +381,7 @@ function paraBase64(f: File) {
 function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas"][number]; enviar: Enviar; onFechar: () => void }) {
   const [juros, setJuros] = useState(String(cb.jurosRestantes).replace(".", ","));
   const [amortizar, setAmortizar] = useState(false);
-  const [amort, setAmort] = useState(String(Math.round(cb.previsto * 200) / 100).replace(".", ","));
+  const [amort, setAmort] = useState(String(minimoAmortizacao(c.minimoTipo, c.minimoValor, cb.previsto)).replace(".", ","));
   const [data, setData] = useState(hojeISO());
   const [forma, setForma] = useState<FormaPagamento>("pix");
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -390,7 +390,7 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
   const vAmort = amortizar ? lerNumero(amort) : 0;
 
   const salvar = async () => {
-    const erro = erroComprovante({ jurosRestantes: cb.jurosRestantes, previsto: cb.previsto, valorJuros: vJuros, valorAmortizacao: vAmort, amortizacaoHabilitada: c.amortizacaoHabilitada });
+    const erro = erroComprovante({ jurosRestantes: cb.jurosRestantes, previsto: cb.previsto, valorJuros: vJuros, valorAmortizacao: vAmort, amortizacaoHabilitada: c.amortizacaoHabilitada, minimoAmortizacao: minimoAmortizacao(c.minimoTipo, c.minimoValor, cb.previsto) });
     if (erro) { toast.error(erro); return; }
     if (!arquivo) { toast.error("Anexe o comprovante (imagem ou PDF)."); return; }
     if (!(arquivo.type in TIPOS_COMPROVANTE)) { toast.error("Envie uma imagem (JPG, PNG, WEBP) ou um PDF."); return; }
@@ -421,7 +421,7 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
           {amortizar && (
             <>
               <input value={amort} onChange={(e) => setAmort(e.target.value)} inputMode="decimal" className={campo} />
-              <p className="text-[11px] text-muted-foreground">Regras: juros do período pagos por inteiro e amortização mínima de {brl(cb.previsto * 2)}. Amortizar não quita o contrato.</p>
+              <p className="text-[11px] text-muted-foreground">Regras: juros do período pagos por inteiro e amortização mínima de {brl(minimoAmortizacao(c.minimoTipo, c.minimoValor, cb.previsto))}. Amortizar não quita o contrato.</p>
             </>
           )}
         </div>

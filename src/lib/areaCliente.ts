@@ -59,6 +59,8 @@ export function erroComprovante(i: {
   valorJuros: number;
   valorAmortizacao: number;
   amortizacaoHabilitada: boolean;
+  /** Mínimo de principal; padrão 2× os juros do período. */
+  minimoAmortizacao?: number;
 }): string | null {
   const r = (n: number) => Math.round(n * 100) / 100;
   if (!(i.valorJuros >= 0) || !(i.valorAmortizacao >= 0)) return "Valores inválidos.";
@@ -67,7 +69,17 @@ export function erroComprovante(i: {
   if (i.valorAmortizacao > 0) {
     if (!i.amortizacaoHabilitada) return "A amortização não está liberada neste empréstimo.";
     if (r(i.valorJuros) < r(i.jurosRestantes)) return "Para amortizar, pague os juros do período por inteiro.";
-    if (r(i.valorAmortizacao) < r(2 * i.previsto)) return "Amortização mínima: duas vezes os juros do período.";
+    const min = i.minimoAmortizacao ?? 2 * i.previsto;
+    if (r(i.valorAmortizacao) < r(min)) return `Amortização mínima: ${min.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`;
   }
   return null;
+}
+
+export type TipoMinimoAmortizacao = "percentual_juros" | "valor";
+/** Mínimo de principal por amortização. Sem configuração: 2× os juros do período (mesma regra do banco). */
+export function minimoAmortizacao(tipo: string | null | undefined, valor: number | null | undefined, jurosPeriodo: number): number {
+  const v = Number(valor ?? 0);
+  if (tipo === "valor" && v > 0) return Math.round(v * 100) / 100;
+  if (tipo === "percentual_juros" && v > 0) return Math.round(jurosPeriodo * v) / 100;
+  return Math.round(jurosPeriodo * 200) / 100;
 }

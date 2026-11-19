@@ -141,6 +141,13 @@
       "when": 1795006899878,
       "tag": "0019_validar_cpf_ao_vincular_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795129147325,
+      "tag": "0020_minimo_amortizacao_configuravel",
+      "breakpoints": true
     }
   ]
 }

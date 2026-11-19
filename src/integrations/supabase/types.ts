@@ -405,6 +405,8 @@ export type Database = {
       emprestimos: {
         Row: {
           amortizacao_habilitada: boolean
+          amortizacao_minimo: number | null
+          amortizacao_minimo_tipo: string | null
           base_juros: string | null
           cliente_final: string | null
           cliente_id: string
@@ -428,6 +430,8 @@ export type Database = {
         }
         Insert: {
           amortizacao_habilitada?: boolean
+          amortizacao_minimo?: number | null
+          amortizacao_minimo_tipo?: string | null
           base_juros?: string | null
           cliente_final?: string | null
           cliente_id: string
@@ -451,6 +455,8 @@ export type Database = {
         }
         Update: {
           amortizacao_habilitada?: boolean
+          amortizacao_minimo?: number | null
+          amortizacao_minimo_tipo?: string | null
           base_juros?: string | null
           cliente_final?: string | null
           cliente_id?: string
@@ -941,6 +947,10 @@ export type Database = {
       estornar_pagamento: {
         Args: { _motivo: string; _pagamento_id: string }
         Returns: string
+      }
+      minimo_amortizacao: {
+        Args: { _emprestimo: string; _previsto: number }
+        Returns: number
       }
       recusar_comprovante: {
         Args: { _id: string; _motivo: string }

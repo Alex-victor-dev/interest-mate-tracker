@@ -27,6 +27,8 @@ export type Emprestimo = {
   /** Base dos juros do contrato (null = empréstimo antigo, cálculo sobre o valor original). */
   base_juros?: "valor_original" | "saldo_devedor" | null;
   amortizacao_habilitada?: boolean;
+  amortizacao_minimo_tipo?: string | null;
+  amortizacao_minimo?: number | null;
   /** Tipo de participação do sócio (null = regra atual, % sobre o principal original). */
   tipo_participacao_socio?: string | null;
 };

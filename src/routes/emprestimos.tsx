@@ -8,7 +8,7 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, definirAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
+import { atualizarJurosDiario, definirAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
 import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
@@ -166,6 +166,9 @@ function EmprestimosPage() {
                       }}
                     />
                   </label>
+                )}
+                {e.status === "ativo" && e.amortizacao_habilitada && (
+                  <MinimoAmortizacao e={e} onSalvo={invalidar} />
                 )}
                 {(() => {
                   const ult = (historicoAmort.data ?? []).find((h) => h.emprestimo_id === e.id);
@@ -451,5 +454,37 @@ function CapitalDialog({
         {salvando ? "Salvando…" : "Salvar"}
       </button>
     </Modal>
+  );
+}
+
+function MinimoAmortizacao({ e, onSalvo }: { e: { id: string; amortizacao_minimo_tipo?: string | null; amortizacao_minimo?: number | null }; onSalvo: () => void }) {
+  const [tipo, setTipo] = useState(e.amortizacao_minimo_tipo ?? "");
+  const [valor, setValor] = useState(e.amortizacao_minimo != null ? String(e.amortizacao_minimo).replace(".", ",") : "");
+  const salvar = async () => {
+    const v = Number(valor.replace(",", "."));
+    if (tipo && !(v > 0)) { toast.error("Informe um valor maior que zero."); return; }
+    try {
+      await definirMinimoAmortizacao(e.id, (tipo || null) as "percentual_juros" | "valor" | null, tipo ? v : null);
+      onSalvo();
+      toast.success("Mínimo de amortização salvo. O cliente já vê no mesmo link.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível salvar.");
+    }
+  };
+  return (
+    <div className="mt-2 space-y-1">
+      <span className="text-muted-foreground">Mínimo para amortizar</span>
+      <div className="flex gap-2">
+        <select className="flex-1 rounded-lg border border-border bg-background px-2 py-1.5" value={tipo} onChange={(ev) => setTipo(ev.target.value)}>
+          <option value="">Padrão (2× os juros)</option>
+          <option value="percentual_juros">% dos juros do período</option>
+          <option value="valor">Valor fixo (R$)</option>
+        </select>
+        {tipo && (
+          <input className="w-24 rounded-lg border border-border bg-background px-2 py-1.5" inputMode="decimal" placeholder={tipo === "valor" ? "R$" : "%"} value={valor} onChange={(ev) => setValor(ev.target.value)} />
+        )}
+        <button onClick={salvar} className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground">Salvar</button>
+      </div>
+    </div>
   );
 }

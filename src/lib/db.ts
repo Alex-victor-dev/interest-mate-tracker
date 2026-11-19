@@ -90,7 +90,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio, base_juros, amortizacao_habilitada, tipo_participacao_socio",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio, base_juros, amortizacao_habilitada, tipo_participacao_socio, amortizacao_minimo_tipo, amortizacao_minimo",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;
@@ -116,6 +116,11 @@ export const listarAmortizacoes = async (): Promise<Amortizacao[]> => {
 /** Liga/desliga a amortização; o banco registra no histórico quem mudou, quando e antes/depois. */
 export const definirAmortizacao = async (id: string, habilitada: boolean) => {
   const { error } = await supabase.from("emprestimos").update({ amortizacao_habilitada: habilitada }).eq("id", id);
+  if (error) throw error;
+};
+
+export const definirMinimoAmortizacao = async (id: string, tipo: "percentual_juros" | "valor" | null, valor: number | null) => {
+  const { error } = await supabase.from("emprestimos").update({ amortizacao_minimo_tipo: tipo, amortizacao_minimo: tipo ? valor : null }).eq("id", id);
   if (error) throw error;
 };
 

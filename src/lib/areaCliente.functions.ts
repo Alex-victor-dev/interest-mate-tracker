@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { aposFalha, codigoConfere, erroComprovante, estaBloqueado, FORMAS_PAGAMENTO, gerarCodigo, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, tokenLinkValido } from "./areaCliente";
+import { minimoAmortizacao, aposFalha, codigoConfere, erroComprovante, estaBloqueado, FORMAS_PAGAMENTO, gerarCodigo, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, tokenLinkValido } from "./areaCliente";
 import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
 import { hojeISO, mesAtual, somaMeses, statusCobranca } from "./finance";
 
@@ -173,7 +173,7 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
 
   const { data: c } = await db.from("cobrancas_juros").select("id, emprestimo_id, valor_previsto, status, data_pagamento").eq("id", d.cobrancaId).eq("user_id", a.user_id).maybeSingle();
   if (!c) throw new Error("Cobrança não encontrada.");
-  const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, data_emprestimo").eq("id", c.emprestimo_id).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
+  const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, data_emprestimo, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", c.emprestimo_id).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
   if (!e) throw new Error("Cobrança não encontrada.");
   if (e.status !== "ativo") throw new Error("Este contrato não está ativo.");
   if (d.data < e.data_emprestimo) throw new Error("A data é anterior ao empréstimo.");
@@ -186,6 +186,7 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
   const erro = erroComprovante({
     jurosRestantes: Math.max(0, previsto - pagos), previsto,
     valorJuros: d.valorJuros, valorAmortizacao: d.valorAmortizacao, amortizacaoHabilitada: !!e.amortizacao_habilitada,
+    minimoAmortizacao: minimoAmortizacao(e.amortizacao_minimo_tipo, e.amortizacao_minimo, previsto),
   });
   if (erro) throw new Error(erro);
 
@@ -228,7 +229,7 @@ async function montarArea(db: Db, a: Acesso) {
     db.from("clientes").select("nome").eq("id", a.cliente_id).eq("user_id", a.user_id).maybeSingle(),
     db.from("credor_perfil").select("nome, telefone").eq("user_id", a.user_id).maybeSingle(),
     db.from("emprestimos")
-      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, juros_diario")
+      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, juros_diario, amortizacao_minimo_tipo, amortizacao_minimo")
       .eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("data_emprestimo", { ascending: false }),
   ]);
   const ids = (emps ?? []).map((e) => e.id);
@@ -289,6 +290,8 @@ async function montarArea(db: Db, a: Acesso) {
       jurosMes,
       jurosDiario: Number(e.juros_diario ?? 0),
       amortizacaoHabilitada: e.status === "ativo" && !!e.amortizacao_habilitada,
+      minimoTipo: (e.amortizacao_minimo_tipo ?? null) as string | null,
+      minimoValor: e.amortizacao_minimo == null ? null : Number(e.amortizacao_minimo),
       cobrancas,
       comprovantes,
       pagamentos,
