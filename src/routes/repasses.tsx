@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
@@ -22,6 +22,8 @@ export const Route = createFileRoute("/repasses")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { cliente?: string } =>
+    typeof s["cliente"] === "string" ? { cliente: s["cliente"] } : {},
   component: RepassesPage,
 });
 
@@ -44,6 +46,11 @@ function RepassesPage() {
   const [f, setF] = useState({
     intermediario: "", telefone: "", cliente_final: "", valor: "", taxa: "", data: hojeISO(), dia: "10", socio_id: "", taxa_socio: "10", base: "" as EscolhaBase | "",
   });
+  const { cliente: clienteId } = Route.useSearch();
+  const clienteSel = clienteId ? clientes.data?.find((c) => c.id === clienteId) : undefined;
+  useEffect(() => {
+    if (clienteSel) setF((v) => ({ ...v, intermediario: clienteSel.nome, telefone: clienteSel.telefone ?? "" }));
+  }, [clienteSel?.id]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   if (carregando || !session || emprestimos.isLoading || repasses.isLoading) return <Carregando />;
@@ -64,6 +71,7 @@ function RepassesPage() {
     if (f.socio_id && num(f.taxa_socio) > num(f.taxa)) { toast.error("A parte do sócio não pode passar do juros total."); return; }
     try {
       await criarRepasse({
+        cliente_id: clienteSel?.id ?? null,
         intermediario: f.intermediario, telefone: f.telefone, cliente_final: f.cliente_final, valor: num(f.valor), taxa: num(f.taxa),
         data: f.data, dia, socio_id: f.socio_id || null, taxa_socio: num(f.taxa_socio), base_juros: baseDaEscolha(f.base),
       });
@@ -93,8 +101,13 @@ function RepassesPage() {
       </div>
 
       <form onSubmit={salvar} className="space-y-2 rounded-xl border border-border bg-card p-4">
-        <p className="text-sm font-semibold">Novo repasse</p>
-        <input className={campo} placeholder="Quem pegou o dinheiro (te paga os juros)" value={f.intermediario} onChange={set("intermediario")} />
+        <p className="text-sm font-semibold">{clienteSel ? "Empréstimo passado" : "Novo repasse"}</p>
+        {clienteSel && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+            Cliente: <b>{clienteSel.nome}</b> (cadastro existente). Os empréstimos anteriores dele não mudam.
+          </p>
+        )}
+        <input className={campo} placeholder="Quem pegou o dinheiro (te paga os juros)" value={f.intermediario} onChange={set("intermediario")} disabled={!!clienteSel} />
         <input className={campo} placeholder="WhatsApp dele (opcional)" value={f.telefone} onChange={set("telefone")} />
         <input className={campo} placeholder="Cliente final dele (opcional)" value={f.cliente_final} onChange={set("cliente_final")} />
         <div className="grid grid-cols-2 gap-2">
