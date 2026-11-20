@@ -162,6 +162,7 @@ const comprovanteSchema = z.object({
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   forma: z.enum(Object.keys(FORMAS_PAGAMENTO) as [keyof typeof FORMAS_PAGAMENTO]),
   arquivo: z.object({ nome: z.string().max(200), tipo: z.string(), base64: z.string().max(Math.ceil(MAX_COMPROVANTE_BYTES * 1.37)) }),
+  dadosLidos: z.record(z.string(), z.union([z.string().max(200), z.number().finite()])).optional(),
 });
 type EntradaComprovante = z.infer<typeof comprovanteSchema>;
 
@@ -198,6 +199,7 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
     user_id: a.user_id, cliente_id: a.cliente_id, emprestimo_id: e.id, cobranca_id: c.id,
     valor_juros: Math.round(d.valorJuros * 100) / 100, valor_amortizacao: Math.round(d.valorAmortizacao * 100) / 100,
     data_pagamento: d.data, forma: d.forma, caminho, nome_arquivo: d.arquivo.nome.slice(0, 200) || `comprovante.${ext}`,
+    dados_lidos: d.dadosLidos ?? null,
   });
   if (error) {
     await db.storage.from("documentos").remove([caminho]);

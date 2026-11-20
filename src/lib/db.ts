@@ -65,6 +65,9 @@ export const excluirCliente = async (id: string) => {
   const { data: docs, error: e2 } = await supabase.from("documentos").select("caminho").eq("cliente_id", id);
   if (e2) throw e2;
   if (docs?.length) await supabase.storage.from("documentos").remove(docs.map((d) => d.caminho));
+  // Comprovantes somem em cascata no banco; aqui só limpa os arquivos.
+  const { data: comps } = await supabase.from("comprovantes_pagamento").select("caminho").eq("cliente_id", id);
+  if (comps?.length) await supabase.storage.from("documentos").remove(comps.map((c) => c.caminho));
   const passos = [
     supabase.from("documentos").delete().eq("cliente_id", id),
     ...(ids.length

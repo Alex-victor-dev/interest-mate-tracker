@@ -232,6 +232,7 @@ export type Database = {
           cliente_id: string
           cobranca_id: string
           created_at: string
+          dados_lidos: Json | null
           data_pagamento: string
           emprestimo_id: string
           forma: string
@@ -250,6 +251,7 @@ export type Database = {
           cliente_id: string
           cobranca_id: string
           created_at?: string
+          dados_lidos?: Json | null
           data_pagamento: string
           emprestimo_id: string
           forma: string
@@ -268,6 +270,7 @@ export type Database = {
           cliente_id?: string
           cobranca_id?: string
           created_at?: string
+          dados_lidos?: Json | null
           data_pagamento?: string
           emprestimo_id?: string
           forma?: string

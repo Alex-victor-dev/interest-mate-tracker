@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarClock, ChevronDown, FileText, KeyRound, LockKeyhole, MessageCircle, UserPlus, Wallet } from "lucide-react";
+import { CalendarClock, ChevronDown, FileText, KeyRound, LockKeyhole, MessageCircle, Upload, UserPlus, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import { rotuloBaseJuros } from "@/lib/baseJuros";
 import { brl, dataBR, hojeISO, nomeMes } from "@/lib/finance";
 import { telefoneWhatsApp } from "@/lib/lembretes";
 import { ROTULO_INDICACAO } from "@/lib/indicacoes";
+import { lerComprovante, temDados, type DadosComprovante } from "@/lib/comprovantePix";
 
 export const Route = createFileRoute("/area-cliente/$token")({
   head: () => ({
@@ -186,7 +187,7 @@ const corSituacao = { pago: "bg-success/10 text-success", atrasado: "bg-destruct
 const rotuloSituacao = { pago: "Paga", atrasado: "Vencida", pendente: "A vencer" } as const;
 const rotuloParte: Record<string, string> = { juros_periodo: "Juros do período", desconto: "Desconto", juros: "Juros", principal: "Principal (amortização)", juros_atraso: "Juros por atraso", antecipacao: "Antecipação", credito: "Crédito" };
 
-type Enviar = (d: { cobrancaId: string; valorJuros: number; valorAmortizacao: number; data: string; forma: FormaPagamento; arquivo: { nome: string; tipo: string; base64: string } }) => Promise<void>;
+type Enviar = (d: { cobrancaId: string; valorJuros: number; valorAmortizacao: number; data: string; forma: FormaPagamento; arquivo: { nome: string; tipo: string; base64: string }; dadosLidos?: Record<string, string | number> }) => Promise<void>;
 
 function Area({ area, vinculada, podeVincular, onVincular, enviar }: { enviar: Enviar; area: AreaCliente; vinculada: boolean; podeVincular: boolean; onVincular: () => void }) {
   const ativos = area.contratos.filter((c) => c.ativo);
@@ -293,8 +294,8 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
                     </div>
                   ))}
                   {c.ativo && cb.jurosRestantes > 0 && !c.comprovantes.some((k) => k.cobrancaId === cb.id && k.status === "aguardando") && (
-                    <button onClick={() => setInformar(cb)} className="mt-1.5 w-full rounded-lg border border-primary/40 py-1.5 text-[11px] font-semibold text-primary">
-                      Informar pagamento / enviar comprovante
+                    <button onClick={() => setInformar(cb)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground shadow-md active:scale-[0.99]">
+                      <Upload className="size-4" /> Enviar comprovante de pagamento
                     </button>
                   )}
                 </li>
@@ -388,6 +389,25 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
   const [forma, setForma] = useState<FormaPagamento>("pix");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [lendo, setLendo] = useState<string | null>(null);
+  const [lidos, setLidos] = useState<DadosComprovante | null>(null);
+  const escolher = async (f: File | null) => {
+    setArquivo(f); setLidos(null);
+    if (!f) return;
+    setLendo("Lendo o comprovante…");
+    try {
+      const d = await lerComprovante(f, setLendo);
+      setLidos(temDados(d) ? d : null);
+      if (d.data && d.data <= hojeISO()) setData(d.data);
+      if (d.valor) {
+        const j = Math.min(d.valor, cb.jurosRestantes);
+        setJuros(String(j).replace(".", ","));
+        if (c.amortizacaoHabilitada && d.valor - j > 0.009) { setAmortizar(true); setAmort(String(Math.round((d.valor - j) * 100) / 100).replace(".", ",")); }
+      }
+      if (d.idTransacao || /pix/i.test(f.name)) setForma("pix");
+    } catch { /* leitura é só sugestão */ }
+    setLendo(null);
+  };
   const vJuros = lerNumero(juros);
   const vAmort = amortizar ? lerNumero(amort) : 0;
 
@@ -399,7 +419,7 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
     if (arquivo.size > MAX_COMPROVANTE_BYTES) { toast.error("O arquivo precisa ter até 5 MB."); return; }
     setEnviando(true);
     try {
-      await enviar({ cobrancaId: cb.id, valorJuros: vJuros, valorAmortizacao: vAmort, data, forma, arquivo: { nome: arquivo.name, tipo: arquivo.type, base64: await paraBase64(arquivo) } });
+      await enviar({ cobrancaId: cb.id, valorJuros: vJuros, valorAmortizacao: vAmort, data, forma, arquivo: { nome: arquivo.name, tipo: arquivo.type, base64: await paraBase64(arquivo) }, ...(lidos ? { dadosLidos: Object.fromEntries(Object.entries(lidos).filter(([, v]) => v !== undefined).map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 200) : v])) as Record<string, string | number> } : {}) });
       toast.success("Comprovante enviado. Aguardando confirmação do credor.");
       onFechar();
     } catch (e) {
@@ -440,8 +460,18 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
       </label>
       <label className="block">
         <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Comprovante (imagem ou PDF, até 5 MB)</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="w-full text-xs" />
+        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => escolher(e.target.files?.[0] ?? null)} className="w-full text-xs" />
       </label>
+      {lendo && <p className="text-xs text-muted-foreground">{lendo}</p>}
+      {lidos && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-2 text-[11px]">
+          <p className="mb-1 font-semibold">Encontramos no comprovante — confira os campos acima:</p>
+          {lidos.valor !== undefined && <p>Valor: <b>{brl(lidos.valor)}</b></p>}
+          {lidos.data && <p>Data: <b>{dataBR(lidos.data)}</b></p>}
+          {lidos.pagador && <p>Quem pagou: <b>{lidos.pagador}</b>{lidos.pagadorBanco && ` · ${lidos.pagadorBanco}`}</p>}
+          {lidos.recebedor && <p>Quem recebeu: <b>{lidos.recebedor}</b>{lidos.recebedorBanco && ` · ${lidos.recebedorBanco}`}</p>}
+        </div>
+      )}
       <p className="text-xs font-semibold">Total informado: {brl(vJuros + vAmort)}</p>
       <button disabled={enviando} onClick={salvar} className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60">
         {enviando ? "Enviando…" : "Enviar comprovante"}

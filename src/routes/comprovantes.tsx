@@ -90,6 +90,16 @@ function Cartao({ i }: { i: Item }) {
         <Info r="Juros do período" v={brl(i.juros)} />
         <Info r="Amortização" v={i.amortizacao > 0 ? brl(i.amortizacao) : "Nenhuma"} />
       </div>
+      {i.lidos && (
+        <div className="rounded-lg border border-border bg-muted/40 p-2 text-[11px]">
+          <p className="mb-1 font-semibold uppercase text-muted-foreground">Lido do comprovante (confira no arquivo)</p>
+          <p>Valor: <b>{i.lidos.valor !== undefined ? brl(i.lidos.valor) : "não encontrado"}</b>{i.lidos.valor !== undefined && Math.abs(i.lidos.valor - total) > 0.009 && <span className="text-destructive"> · diferente do informado</span>}</p>
+          <p>Data: <b>{i.lidos.data ? dataBR(i.lidos.data) : "não encontrada"}</b></p>
+          <p>Quem pagou: <b>{i.lidos.pagador ?? "não encontrado"}</b>{i.lidos.pagadorBanco && ` · ${i.lidos.pagadorBanco}`}</p>
+          <p>Quem recebeu: <b>{i.lidos.recebedor ?? "não encontrado"}</b>{i.lidos.recebedorBanco && ` · ${i.lidos.recebedorBanco}`}{i.lidos.recebedorChave && ` · chave ${i.lidos.recebedorChave}`}</p>
+          {i.lidos.idTransacao && <p className="break-all">ID do Pix: {i.lidos.idTransacao}</p>}
+        </div>
+      )}
       {i.arquivo.url ? (
         <a href={i.arquivo.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary">
           <FileText className="size-3.5" /> Ver comprovante ({i.arquivo.nome})

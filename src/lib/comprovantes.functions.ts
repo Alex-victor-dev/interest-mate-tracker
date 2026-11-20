@@ -10,7 +10,7 @@ export const listarComprovantes = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const sb = context.supabase;
     const { data, error } = await sb.from("comprovantes_pagamento")
-      .select("id, cliente_id, emprestimo_id, cobranca_id, valor_juros, valor_amortizacao, data_pagamento, forma, caminho, nome_arquivo, status, motivo_recusa, created_at, revisado_em")
+      .select("id, cliente_id, emprestimo_id, cobranca_id, valor_juros, valor_amortizacao, data_pagamento, forma, caminho, nome_arquivo, status, motivo_recusa, created_at, revisado_em, dados_lidos")
       .order("created_at", { ascending: false }).limit(200);
     if (error) throw new Error("Não foi possível carregar os comprovantes.");
     const linhas = data ?? [];
@@ -34,6 +34,7 @@ export const listarComprovantes = createServerFn({ method: "POST" })
         cobranca: c ? { mes: c.mes_referencia, previsto: Number(c.valor_previsto), vencimento: c.data_vencimento, status: c.status } : null,
         juros: Number(l.valor_juros), amortizacao: Number(l.valor_amortizacao), data: l.data_pagamento,
         forma: FORMAS_PAGAMENTO[l.forma as keyof typeof FORMAS_PAGAMENTO] ?? l.forma,
+        lidos: (l.dados_lidos ?? null) as import("./comprovantePix").DadosComprovante | null,
         arquivo: { nome: l.nome_arquivo, url, pdf: l.caminho.endsWith(".pdf") },
       };
     }));
