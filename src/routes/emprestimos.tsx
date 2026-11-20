@@ -8,7 +8,7 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, definirAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
+import { atualizarJurosDiario, definirAmortizacao, definirModoAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
 import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
@@ -165,6 +165,28 @@ function EmprestimosPage() {
                         }
                       }}
                     />
+                  </label>
+                )}
+                {e.status === "ativo" && e.amortizacao_habilitada && (
+                  <label className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Quando o cliente pode amortizar</span>
+                    <select
+                      value={e.amortizacao_modo ?? "junto_juros"}
+                      className="rounded-md border border-border bg-background px-2 py-1"
+                      onChange={async (ev) => {
+                        const modo = ev.target.value as "junto_juros" | "independente";
+                        try {
+                          await definirModoAmortizacao(e.id, modo);
+                          invalidar();
+                          toast.success(modo === "independente" ? "Cliente pode enviar amortização a qualquer momento." : "Amortização só junto com os juros.");
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Não foi possível alterar.");
+                        }
+                      }}
+                    >
+                      <option value="junto_juros">Junto com os juros</option>
+                      <option value="independente" disabled={!e.base_juros}>A qualquer momento (independente)</option>
+                    </select>
                   </label>
                 )}
                 {e.status === "ativo" && e.amortizacao_habilitada && (

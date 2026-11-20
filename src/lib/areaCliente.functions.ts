@@ -156,7 +156,8 @@ export const minhaAreaCliente = createServerFn({ method: "POST" })
 const comprovanteSchema = z.object({
   token: z.string(),
   codigo: z.string().max(40).optional(),
-  cobrancaId: z.string().uuid(),
+  cobrancaId: z.string().uuid().optional(),
+  emprestimoId: z.string().uuid().optional(),
   valorJuros: z.number().min(0).finite(),
   valorAmortizacao: z.number().min(0).finite(),
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -173,6 +174,7 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
   if (!bytes.length || bytes.length > MAX_COMPROVANTE_BYTES) throw new Error("O arquivo precisa ter até 5 MB.");
   if (d.data > hojeISO()) throw new Error("A data do pagamento não pode ser no futuro.");
 
+  if (!d.cobrancaId) return gravarAvulso(db, a, d, ext, bytes);
   const { data: c } = await db.from("cobrancas_juros").select("id, emprestimo_id, valor_previsto, status, data_pagamento").eq("id", d.cobrancaId).eq("user_id", a.user_id).maybeSingle();
   if (!c) throw new Error("Cobrança não encontrada.");
   const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, data_emprestimo, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", c.emprestimo_id).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
@@ -208,6 +210,34 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
   return montarArea(db, a);
 }
 
+/** Amortização independente: só principal, sem cobrança, quando o credor liberou esse modo. */
+async function gravarAvulso(db: Db, a: Acesso, d: EntradaComprovante, ext: string, bytes: Uint8Array) {
+  if (!d.emprestimoId) throw new Error("Empréstimo não informado.");
+  const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, amortizacao_modo, base_juros, data_emprestimo, valor_principal, taxa_juros_mensal, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", d.emprestimoId).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
+  if (!e) throw new Error("Empréstimo não encontrado.");
+  if (e.status !== "ativo") throw new Error("Este contrato não está ativo.");
+  if (!e.amortizacao_habilitada || e.amortizacao_modo !== "independente" || !e.base_juros) throw new Error("Amortização independente não está liberada neste empréstimo.");
+  if (d.data < e.data_emprestimo) throw new Error("A data é anterior ao empréstimo.");
+  if (d.valorJuros > 0) throw new Error("Juros são enviados pela cobrança do mês.");
+  const juros = Math.round(Number(e.valor_principal) * Number(e.taxa_juros_mensal)) / 100;
+  const min = minimoAmortizacao(e.amortizacao_minimo_tipo, e.amortizacao_minimo, juros);
+  if (Math.round(d.valorAmortizacao * 100) < Math.round(min * 100)) throw new Error(`Amortização mínima: ${min.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`);
+  const caminho = `${a.user_id}/comprovantes/${a.cliente_id}/${crypto.randomUUID()}.${ext}`;
+  const up = await db.storage.from("documentos").upload(caminho, bytes, { contentType: d.arquivo.tipo });
+  if (up.error) throw new Error("Não foi possível enviar o arquivo.");
+  const { error } = await db.from("comprovantes_pagamento").insert({
+    user_id: a.user_id, cliente_id: a.cliente_id, emprestimo_id: e.id, cobranca_id: null,
+    valor_juros: 0, valor_amortizacao: Math.round(d.valorAmortizacao * 100) / 100,
+    data_pagamento: d.data, forma: d.forma, caminho, nome_arquivo: d.arquivo.nome.slice(0, 200) || `comprovante.${ext}`,
+    dados_lidos: d.dadosLidos ?? null,
+  });
+  if (error) {
+    await db.storage.from("documentos").remove([caminho]);
+    throw new Error(error.code === "23505" ? "Já existe uma amortização aguardando o credor neste contrato." : "Não foi possível registrar o comprovante.");
+  }
+  return montarArea(db, a);
+}
+
 export const enviarComprovantePorCodigo = createServerFn({ method: "POST" })
   .inputValidator((d) => comprovanteSchema.parse(d))
   .handler(async ({ data }) => {
@@ -232,7 +262,7 @@ async function montarArea(db: Db, a: Acesso) {
     db.from("clientes").select("nome").eq("id", a.cliente_id).eq("user_id", a.user_id).maybeSingle(),
     db.from("credor_perfil").select("nome, telefone").eq("user_id", a.user_id).maybeSingle(),
     db.from("emprestimos")
-      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, juros_diario, amortizacao_minimo_tipo, amortizacao_minimo")
+      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, amortizacao_modo, juros_diario, amortizacao_minimo_tipo, amortizacao_minimo")
       .eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("data_emprestimo", { ascending: false }),
   ]);
   const ids = (emps ?? []).map((e) => e.id);
@@ -244,7 +274,7 @@ async function montarArea(db: Db, a: Acesso) {
         db.from("pagamento_partes").select("pagamento_id, emprestimo_id, cobranca_id, tipo, valor, mes_referencia").in("emprestimo_id", ids).eq("user_id", a.user_id),
         db.from("formalizacoes").select("emprestimo_id, pdf_final").in("emprestimo_id", ids).eq("user_id", a.user_id).eq("status", "CONCLUIDO"),
         db.from("documentos").select("emprestimo_id, nome_arquivo, caminho").in("emprestimo_id", ids).eq("user_id", a.user_id),
-        db.from("comprovantes_pagamento").select("id, cobranca_id, valor_juros, valor_amortizacao, data_pagamento, forma, caminho, status, motivo_recusa, created_at").eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("created_at", { ascending: false }),
+        db.from("comprovantes_pagamento").select("id, emprestimo_id, cobranca_id, valor_juros, valor_amortizacao, data_pagamento, forma, caminho, status, motivo_recusa, created_at").eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("created_at", { ascending: false }),
       ])
     : [vazio, vazio, vazio, vazio, vazio, vazio];
 
@@ -267,7 +297,7 @@ async function montarArea(db: Db, a: Acesso) {
       data: p.data_pagamento, total: Number(p.valor_total), desconto: Number(p.valor_desconto), estorno: !!p.estorno_de,
       partes: (partes.data ?? []).filter((x) => x.pagamento_id === p.id).map((x) => ({ tipo: x.tipo, valor: Number(x.valor) })),
     }));
-    const comprovantes = await Promise.all((comps.data ?? []).filter((k) => cobrancas.some((cb) => cb.id === k.cobranca_id)).map(async (k) => ({
+    const comprovantes = await Promise.all((comps.data ?? []).filter((k) => k.emprestimo_id === e.id).map(async (k) => ({
       id: k.id, cobrancaId: k.cobranca_id, status: k.status as "aguardando" | "confirmado" | "recusado",
       juros: Number(k.valor_juros), amortizacao: Number(k.valor_amortizacao), data: k.data_pagamento,
       forma: FORMAS_PAGAMENTO[k.forma as keyof typeof FORMAS_PAGAMENTO] ?? k.forma, motivo: k.motivo_recusa, url: await assinar(k.caminho),
@@ -293,6 +323,7 @@ async function montarArea(db: Db, a: Acesso) {
       jurosMes,
       jurosDiario: Number(e.juros_diario ?? 0),
       amortizacaoHabilitada: e.status === "ativo" && !!e.amortizacao_habilitada,
+      amortizacaoIndependente: e.status === "ativo" && !!e.amortizacao_habilitada && e.amortizacao_modo === "independente" && !!e.base_juros,
       minimoTipo: (e.amortizacao_minimo_tipo ?? null) as string | null,
       minimoValor: e.amortizacao_minimo == null ? null : Number(e.amortizacao_minimo),
       cobrancas,

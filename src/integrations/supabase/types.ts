@@ -230,7 +230,7 @@ export type Database = {
         Row: {
           caminho: string
           cliente_id: string
-          cobranca_id: string
+          cobranca_id: string | null
           created_at: string
           dados_lidos: Json | null
           data_pagamento: string
@@ -249,7 +249,7 @@ export type Database = {
         Insert: {
           caminho: string
           cliente_id: string
-          cobranca_id: string
+          cobranca_id?: string | null
           created_at?: string
           dados_lidos?: Json | null
           data_pagamento: string
@@ -268,7 +268,7 @@ export type Database = {
         Update: {
           caminho?: string
           cliente_id?: string
-          cobranca_id?: string
+          cobranca_id?: string | null
           created_at?: string
           dados_lidos?: Json | null
           data_pagamento?: string
@@ -410,6 +410,7 @@ export type Database = {
           amortizacao_habilitada: boolean
           amortizacao_minimo: number | null
           amortizacao_minimo_tipo: string | null
+          amortizacao_modo: string
           base_juros: string | null
           bonus_indicacao_pago_em: string | null
           cliente_final: string | null
@@ -437,6 +438,7 @@ export type Database = {
           amortizacao_habilitada?: boolean
           amortizacao_minimo?: number | null
           amortizacao_minimo_tipo?: string | null
+          amortizacao_modo?: string
           base_juros?: string | null
           bonus_indicacao_pago_em?: string | null
           cliente_final?: string | null
@@ -464,6 +466,7 @@ export type Database = {
           amortizacao_habilitada?: boolean
           amortizacao_minimo?: number | null
           amortizacao_minimo_tipo?: string | null
+          amortizacao_modo?: string
           base_juros?: string | null
           bonus_indicacao_pago_em?: string | null
           cliente_final?: string | null
@@ -968,6 +971,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirmar_amortizacao_avulsa: {
+        Args: {
+          k: Database["public"]["Tables"]["comprovantes_pagamento"]["Row"]
+        }
+        Returns: string
+      }
       confirmar_comprovante: { Args: { _id: string }; Returns: string }
       cpf_valido_sql: { Args: { _cpf: string }; Returns: boolean }
       efetivar_formalizacao: { Args: { _id: string }; Returns: string }

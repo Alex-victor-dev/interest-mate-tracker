@@ -187,7 +187,7 @@ const corSituacao = { pago: "bg-success/10 text-success", atrasado: "bg-destruct
 const rotuloSituacao = { pago: "Paga", atrasado: "Vencida", pendente: "A vencer" } as const;
 const rotuloParte: Record<string, string> = { juros_periodo: "Juros do período", desconto: "Desconto", juros: "Juros", principal: "Principal (amortização)", juros_atraso: "Juros por atraso", antecipacao: "Antecipação", credito: "Crédito" };
 
-type Enviar = (d: { cobrancaId: string; valorJuros: number; valorAmortizacao: number; data: string; forma: FormaPagamento; arquivo: { nome: string; tipo: string; base64: string }; dadosLidos?: Record<string, string | number> }) => Promise<void>;
+type Enviar = (d: { cobrancaId?: string; emprestimoId?: string; valorJuros: number; valorAmortizacao: number; data: string; forma: FormaPagamento; arquivo: { nome: string; tipo: string; base64: string }; dadosLidos?: Record<string, string | number> }) => Promise<void>;
 
 function Area({ area, vinculada, podeVincular, onVincular, enviar }: { enviar: Enviar; area: AreaCliente; vinculada: boolean; podeVincular: boolean; onVincular: () => void }) {
   const ativos = area.contratos.filter((c) => c.ativo);
@@ -240,7 +240,7 @@ type C = AreaCliente["contratos"][number];
 
 function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; enviar: Enviar }) {
   const [aberto, setAberto] = useState(false);
-  const [informar, setInformar] = useState<C["cobrancas"][number] | null>(null);
+  const [informar, setInformar] = useState<C["cobrancas"][number] | "avulso" | null>(null);
   return (
     <div className="rounded-2xl border border-border bg-card">
       <button onClick={() => setAberto(!aberto)} className="flex w-full items-center gap-3 p-4 text-left">
@@ -329,10 +329,17 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
             ))}
           </div>
 
-          {c.ativo && <Amortizacao c={c} credor={credor} />}
+          {c.ativo && <Amortizacao c={c} credor={credor} onEnviar={() => setInformar("avulso")} />}
+          {c.comprovantes.filter((k) => !k.cobrancaId).map((k) => (
+            <div key={k.id} className={`rounded-lg p-2 text-[11px] ${k.status === "aguardando" ? "bg-warning/10" : k.status === "recusado" ? "bg-destructive/10" : "bg-success/10"}`}>
+              <p className="font-semibold">Amortização · {k.status === "aguardando" ? "aguardando confirmação do credor" : k.status === "recusado" ? "recusada" : "confirmada"}</p>
+              <p className="text-muted-foreground">{brl(k.amortizacao)} em {dataBR(k.data)} · {k.forma}</p>
+              {k.status === "recusado" && k.motivo && <p className="text-muted-foreground">Motivo: {k.motivo}</p>}
+            </div>
+          ))}
         </div>
       )}
-      {informar && <InformarPagamento c={c} cb={informar} enviar={enviar} onFechar={() => setInformar(null)} />}
+      {informar && <InformarPagamento c={c} cb={informar === "avulso" ? null : informar} enviar={enviar} onFechar={() => setInformar(null)} />}
     </div>
   );
 }
@@ -342,7 +349,7 @@ function Info({ r, v, destaque }: { r: string; v: string; destaque?: boolean }) 
 }
 
 /** Só aparece quando o credor liberou; o botão é um pedido pelo WhatsApp, não um pagamento. */
-function Amortizacao({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
+function Amortizacao({ c, credor, onEnviar }: { c: C; credor: AreaCliente["credor"]; onEnviar: () => void }) {
   if (!c.amortizacaoHabilitada) return null;
   const minimoPrincipal = minimoAmortizacao(c.minimoTipo, c.minimoValor, c.jurosMes);
   const total = Math.round((c.jurosMes + minimoPrincipal) * 100) / 100;
@@ -352,13 +359,17 @@ function Amortizacao({ c, credor }: { c: C; credor: AreaCliente["credor"] }) {
     <div className="space-y-2 rounded-xl border border-success/30 bg-success/5 p-3 text-xs">
       <p className="font-semibold text-success">Amortização liberada pelo credor</p>
       <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
-        <li>Primeiro os juros do período, por inteiro ({brl(c.jurosMes)}).</li>
-        <li>Amortização mínima de 2× esses juros ({brl(minimoPrincipal)}); total mínimo {brl(total)}.</li>
+                {c.amortizacaoIndependente ? <li>Pode amortizar a qualquer momento: mínimo de {brl(minimoPrincipal)} do principal. Os juros do mês continuam na cobrança normal.</li> : <li>Primeiro os juros do período e amortização mínima de {brl(minimoPrincipal)}; total mínimo {brl(total)}.</li>}
         <li>Amortizar não quita o contrato.</li>
         <li>{c.base === "saldo_devedor" ? "Os juros dos próximos períodos passam a ser calculados sobre o saldo que sobrar." : "Os juros continuam calculados sobre o valor original, como no contrato."}</li>
         <li>Juros já cobrados não mudam.</li>
       </ul>
-      {fone ? (
+      {c.amortizacaoIndependente && !c.comprovantes.some((k) => !k.cobrancaId && k.status === "aguardando") && (
+        <button onClick={onEnviar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-success py-3 text-sm font-bold text-success-foreground shadow-md">
+          <Upload className="size-4" /> Enviar comprovante de amortização
+        </button>
+      )}
+      {c.amortizacaoIndependente ? null : fone ? (
         <a href={`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground">
           <MessageCircle className="size-4" /> Pedir amortização pelo WhatsApp
         </a>
@@ -381,9 +392,11 @@ function paraBase64(f: File) {
 }
 
 /** Só registra um pedido de confirmação; o credor decide se recebeu. */
-function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas"][number]; enviar: Enviar; onFechar: () => void }) {
+function InformarPagamento({ c, cb: cbReal, enviar, onFechar }: { c: C; cb: C["cobrancas"][number] | null; enviar: Enviar; onFechar: () => void }) {
+  const avulso = !cbReal;
+  const cb = cbReal ?? { id: "", jurosRestantes: 0, previsto: c.jurosMes, mes: "" };
   const [juros, setJuros] = useState(String(cb.jurosRestantes).replace(".", ","));
-  const [amortizar, setAmortizar] = useState(false);
+  const [amortizar, setAmortizar] = useState(avulso);
   const [amort, setAmort] = useState(String(minimoAmortizacao(c.minimoTipo, c.minimoValor, cb.previsto)).replace(".", ","));
   const [data, setData] = useState(hojeISO());
   const [forma, setForma] = useState<FormaPagamento>("pix");
@@ -419,7 +432,7 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
     if (arquivo.size > MAX_COMPROVANTE_BYTES) { toast.error("O arquivo precisa ter até 5 MB."); return; }
     setEnviando(true);
     try {
-      await enviar({ cobrancaId: cb.id, valorJuros: vJuros, valorAmortizacao: vAmort, data, forma, arquivo: { nome: arquivo.name, tipo: arquivo.type, base64: await paraBase64(arquivo) }, ...(lidos ? { dadosLidos: Object.fromEntries(Object.entries(lidos).filter(([, v]) => v !== undefined).map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 200) : v])) as Record<string, string | number> } : {}) });
+      await enviar({ ...(avulso ? { emprestimoId: c.id } : { cobrancaId: cb.id }), valorJuros: vJuros, valorAmortizacao: vAmort, data, forma, arquivo: { nome: arquivo.name, tipo: arquivo.type, base64: await paraBase64(arquivo) }, ...(lidos ? { dadosLidos: Object.fromEntries(Object.entries(lidos).filter(([, v]) => v !== undefined).map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 200) : v])) as Record<string, string | number> } : {}) });
       toast.success("Comprovante enviado. Aguardando confirmação do credor.");
       onFechar();
     } catch (e) {
@@ -429,12 +442,12 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
   };
 
   return (
-    <Modal titulo={`Informar pagamento — ${nomeMes(cb.mes)}`} onFechar={onFechar}>
-      <p className="text-xs text-muted-foreground">Juros desta cobrança: <b>{brl(cb.previsto)}</b>{cb.jurosRestantes < cb.previsto && <> · faltam <b>{brl(cb.jurosRestantes)}</b></>}</p>
+    <Modal titulo={avulso ? "Enviar amortização" : `Informar pagamento — ${nomeMes(cb.mes)}`} onFechar={onFechar}>
+      {!avulso && <><p className="text-xs text-muted-foreground">Juros desta cobrança: <b>{brl(cb.previsto)}</b>{cb.jurosRestantes < cb.previsto && <> · faltam <b>{brl(cb.jurosRestantes)}</b></>}</p>
       <label className="block">
         <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Valor pago de juros (R$)</span>
         <input value={juros} onChange={(e) => setJuros(e.target.value)} inputMode="decimal" className={campo} />
-      </label>
+      </label></>}
       {c.amortizacaoHabilitada && (
         <div className="space-y-2 rounded-lg border border-border p-2">
           <label className="flex items-center gap-2 text-xs font-medium">

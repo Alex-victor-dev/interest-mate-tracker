@@ -80,6 +80,7 @@ function Cartao({ i }: { i: Item }) {
           <p className="text-[11px] text-muted-foreground">
             {i.emprestimo ? `Empréstimo de ${brl(i.emprestimo.valor)} · ${i.emprestimo.taxa}% · desde ${dataBR(i.emprestimo.data)}` : "Empréstimo"}
           </p>
+          {!i.cobranca && <p className="text-[11px] font-semibold text-success">Amortização independente (só principal)</p>}
           {i.cobranca && <p className="text-[11px] capitalize text-muted-foreground">Cobrança de {nomeMes(i.cobranca.mes)} · vence {dataBR(i.cobranca.vencimento)} · {brl(i.cobranca.previsto)}</p>}
         </div>
         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${cor}`}>{rotulo}</span>

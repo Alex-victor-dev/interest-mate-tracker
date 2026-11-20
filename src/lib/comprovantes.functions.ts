@@ -19,7 +19,7 @@ export const listarComprovantes = createServerFn({ method: "POST" })
     const [cli, emp, cob] = await Promise.all([
       sb.from("clientes").select("id, nome").in("id", uniq(linhas.map((l) => l.cliente_id))),
       sb.from("emprestimos").select("id, valor_principal, taxa_juros_mensal, data_emprestimo").in("id", uniq(linhas.map((l) => l.emprestimo_id))),
-      sb.from("cobrancas_juros").select("id, mes_referencia, valor_previsto, data_vencimento, status").in("id", uniq(linhas.map((l) => l.cobranca_id))),
+      sb.from("cobrancas_juros").select("id, mes_referencia, valor_previsto, data_vencimento, status").in("id", uniq(linhas.flatMap((l) => (l.cobranca_id ? [l.cobranca_id] : [])))),
     ]);
     // Linhas acima já passaram pela RLS do credor; só então assina o arquivo.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
