@@ -20,7 +20,7 @@ export function PedidosEmprestimo({ userId }: { userId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("solicitacoes")
-        .select("id, nome, telefone, valor, status, created_at")
+        .select("id, nome, telefone, valor, status, created_at, indicador:clientes(nome)")
         .eq("status", "nova")
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -77,7 +77,7 @@ export function PedidosEmprestimo({ userId }: { userId: string }) {
             <div key={p.id} className="space-y-2 p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{p.nome}</p>
+                  <p className="text-sm font-medium">{p.nome}</p>{p.indicador?.nome && <p className="text-[11px] font-semibold text-primary">Indicado por: {p.indicador.nome}</p>}
                   <p className="text-[11px] text-muted-foreground">
                     {brl(valor)} · {new Date(p.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
                   </p>

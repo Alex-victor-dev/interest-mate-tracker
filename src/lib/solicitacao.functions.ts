@@ -13,6 +13,7 @@ export const enviarSolicitacao = createServerFn({ method: "POST" })
       nome: z.string().trim().min(1).max(120),
       telefone: z.string().max(30),
       valor: z.number().finite(),
+      ind: z.string().uuid().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -31,7 +32,13 @@ export const enviarSolicitacao = createServerFn({ method: "POST" })
       .gte("created_at", desde);
     if ((count ?? 0) >= LIMITE_POR_DIA) throw new Error("Você já enviou pedidos hoje. Aguarde o contato.");
     const ip = getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+    let indicador: string | null = null;
+    if (data.ind) {
+      const { data: c } = await db.from("clientes").select("id").eq("id", data.ind).eq("user_id", data.codigo).maybeSingle();
+      indicador = c?.id ?? null;
+    }
     const { error } = await db.from("solicitacoes").insert({
+      indicador_cliente_id: indicador,
       user_id: data.codigo,
       nome: data.nome.trim(),
       telefone,

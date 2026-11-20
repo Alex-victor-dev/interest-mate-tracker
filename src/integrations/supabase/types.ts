@@ -408,6 +408,7 @@ export type Database = {
           amortizacao_minimo: number | null
           amortizacao_minimo_tipo: string | null
           base_juros: string | null
+          bonus_indicacao_pago_em: string | null
           cliente_final: string | null
           cliente_id: string
           created_at: string
@@ -416,6 +417,7 @@ export type Database = {
           data_vencimento: string | null
           dia_vencimento: number
           id: string
+          indicador_cliente_id: string | null
           juros_diario: number
           observacoes: string | null
           repasse: boolean
@@ -433,6 +435,7 @@ export type Database = {
           amortizacao_minimo?: number | null
           amortizacao_minimo_tipo?: string | null
           base_juros?: string | null
+          bonus_indicacao_pago_em?: string | null
           cliente_final?: string | null
           cliente_id: string
           created_at?: string
@@ -441,6 +444,7 @@ export type Database = {
           data_vencimento?: string | null
           dia_vencimento?: number
           id?: string
+          indicador_cliente_id?: string | null
           juros_diario?: number
           observacoes?: string | null
           repasse?: boolean
@@ -458,6 +462,7 @@ export type Database = {
           amortizacao_minimo?: number | null
           amortizacao_minimo_tipo?: string | null
           base_juros?: string | null
+          bonus_indicacao_pago_em?: string | null
           cliente_final?: string | null
           cliente_id?: string
           created_at?: string
@@ -466,6 +471,7 @@ export type Database = {
           data_vencimento?: string | null
           dia_vencimento?: number
           id?: string
+          indicador_cliente_id?: string | null
           juros_diario?: number
           observacoes?: string | null
           repasse?: boolean
@@ -482,6 +488,13 @@ export type Database = {
           {
             foreignKeyName: "emprestimos_cliente_id_fkey"
             columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emprestimos_indicador_cliente_id_fkey"
+            columns: ["indicador_cliente_id"]
             isOneToOne: false
             referencedRelation: "clientes"
             referencedColumns: ["id"]
@@ -907,6 +920,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          indicador_cliente_id: string | null
           ip: string | null
           nome: string
           status: string
@@ -917,6 +931,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          indicador_cliente_id?: string | null
           ip?: string | null
           nome: string
           status?: string
@@ -927,6 +942,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          indicador_cliente_id?: string | null
           ip?: string | null
           nome?: string
           status?: string
@@ -934,7 +950,15 @@ export type Database = {
           user_id?: string
           valor?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "solicitacoes_indicador_cliente_id_fkey"
+            columns: ["indicador_cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

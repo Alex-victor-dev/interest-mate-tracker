@@ -17,6 +17,7 @@ import { Route as ComprovantesRouteImport } from './routes/comprovantes'
 import { Route as EmprestimosRouteImport } from './routes/emprestimos'
 import { Route as FormalizacaoRouteImport } from './routes/formalizacao'
 import { Route as ImportarRouteImport } from './routes/importar'
+import { Route as IndicacoesRouteImport } from './routes/indicacoes'
 import { Route as MeuPainelRouteImport } from './routes/meu-painel'
 import { Route as PrevisaoRouteImport } from './routes/previsao'
 import { Route as RepassesRouteImport } from './routes/repasses'
@@ -64,6 +65,11 @@ const FormalizacaoRoute = FormalizacaoRouteImport.update({
 const ImportarRoute = ImportarRouteImport.update({
   id: '/importar',
   path: '/importar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndicacoesRoute = IndicacoesRouteImport.update({
+  id: '/indicacoes',
+  path: '/indicacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeuPainelRoute = MeuPainelRouteImport.update({
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/indicacoes': typeof IndicacoesRoute
   '/meu-painel': typeof MeuPainelRoute
   '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/indicacoes': typeof IndicacoesRoute
   '/meu-painel': typeof MeuPainelRoute
   '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/emprestimos': typeof EmprestimosRoute
   '/formalizacao': typeof FormalizacaoRoute
   '/importar': typeof ImportarRoute
+  '/indicacoes': typeof IndicacoesRoute
   '/meu-painel': typeof MeuPainelRoute
   '/previsao': typeof PrevisaoRoute
   '/repasses': typeof RepassesRoute
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
+    | '/indicacoes'
     | '/meu-painel'
     | '/previsao'
     | '/repasses'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
+    | '/indicacoes'
     | '/meu-painel'
     | '/previsao'
     | '/repasses'
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | '/emprestimos'
     | '/formalizacao'
     | '/importar'
+    | '/indicacoes'
     | '/meu-painel'
     | '/previsao'
     | '/repasses'
@@ -228,6 +240,7 @@ export interface RootRouteChildren {
   EmprestimosRoute: typeof EmprestimosRoute
   FormalizacaoRoute: typeof FormalizacaoRoute
   ImportarRoute: typeof ImportarRoute
+  IndicacoesRoute: typeof IndicacoesRoute
   MeuPainelRoute: typeof MeuPainelRoute
   PrevisaoRoute: typeof PrevisaoRoute
   RepassesRoute: typeof RepassesRoute
@@ -294,6 +307,13 @@ declare module '@tanstack/react-router' {
       path: '/importar'
       fullPath: '/importar'
       preLoaderRoute: typeof ImportarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/indicacoes': {
+      id: '/indicacoes'
+      path: '/indicacoes'
+      fullPath: '/indicacoes'
+      preLoaderRoute: typeof IndicacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meu-painel': {
@@ -364,6 +384,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmprestimosRoute: EmprestimosRoute,
   FormalizacaoRoute: FormalizacaoRoute,
   ImportarRoute: ImportarRoute,
+  IndicacoesRoute: IndicacoesRoute,
   MeuPainelRoute: MeuPainelRoute,
   PrevisaoRoute: PrevisaoRoute,
   RepassesRoute: RepassesRoute,

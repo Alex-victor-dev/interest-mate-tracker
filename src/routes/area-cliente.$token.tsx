@@ -11,6 +11,7 @@ import { areaPorCodigo, areaPorConta, enviarComprovantePorCodigo, enviarComprova
 import { rotuloBaseJuros } from "@/lib/baseJuros";
 import { brl, dataBR, hojeISO, nomeMes } from "@/lib/finance";
 import { telefoneWhatsApp } from "@/lib/lembretes";
+import { ROTULO_INDICACAO } from "@/lib/indicacoes";
 
 export const Route = createFileRoute("/area-cliente/$token")({
   head: () => ({
@@ -212,6 +213,7 @@ function Area({ area, vinculada, podeVincular, onVincular, enviar }: { enviar: E
         {area.contratos.length === 0 && (
           <p className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">Nenhum contrato registrado ainda.</p>
         )}
+        <Indique area={area} />
         {ativos.length > 0 && <Secao titulo={`Contratos ativos (${ativos.length})`}>{ativos.map((c) => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
         {quitados.length > 0 && <Secao titulo={`Contratos quitados (${quitados.length})`}>{quitados.map((c) => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
         <p className="px-2 text-center text-[11px] text-muted-foreground">Esta área só mostra o que o credor registrou. Comprovantes enviados ficam aguardando o credor; o pagamento só conta depois que ele confirma o recebimento.</p>
@@ -446,5 +448,27 @@ function InformarPagamento({ c, cb, enviar, onFechar }: { c: C; cb: C["cobrancas
       </button>
       <p className="text-[11px] text-muted-foreground">O envio não marca a cobrança como paga. Ela só muda depois que o credor confirmar o recebimento.</p>
     </Modal>
+  );
+}
+
+function Indique({ area }: { area: AreaCliente }) {
+  const link = typeof window !== "undefined" ? `${window.location.origin}${area.linkIndicacao}` : area.linkIndicacao;
+  const texto = `Precisa de um empréstimo? Faça seu pedido por aqui: ${link}`;
+  return (
+    <section className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
+      <h2 className="text-sm font-bold">Indique um amigo e ganhe R$ 10</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Quando a pessoa indicada fechar contrato e pagar a primeira cobrança de juros, você recebe R$ 10 por Pix, enviado por {area.credor.nome}.</p>
+      <div className="mt-3 flex gap-2">
+        <button onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copiado."))} className="flex-1 rounded-lg border border-border bg-card py-2 text-xs font-semibold">Copiar link</button>
+        <a href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer" className="flex-1 rounded-lg bg-primary py-2 text-center text-xs font-semibold text-primary-foreground">Enviar no WhatsApp</a>
+      </div>
+      {area.indicacoes.length > 0 && (
+        <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card text-xs">
+          {area.indicacoes.map((i) => (
+            <li key={i.id} className="flex justify-between gap-2 p-2"><span>{i.nome || "Indicado"} · {dataBR(i.data)}</span><span className="font-semibold">{ROTULO_INDICACAO[i.status]}</span></li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

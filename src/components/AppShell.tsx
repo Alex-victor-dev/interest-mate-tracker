@@ -60,6 +60,7 @@ export function AppShell({
               <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">{comprovantes.data}</span>
             )}
           </Link>
+          <Link to="/indicacoes" className="flex h-9 items-center whitespace-nowrap rounded-full border border-border bg-muted px-3 text-xs font-semibold">Indicações</Link>
           {souSocio.data && (
             <Link to="/meu-painel" className="flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground">
               Painel do sócio

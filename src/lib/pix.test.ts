@@ -33,7 +33,7 @@ describe("gerarPix", () => {
   it("monta um código que o leitor consegue separar campo por campo", () => {
     const f = ler(codigo);
     expect(f["00"]).toBe("01");
-    expect(f["01"]).toBe("12");
+    expect(f["01"]).toBe("11");
     expect(f["52"]).toBe("0000");
     expect(f["53"]).toBe("986");
     expect(f["54"]).toBe("300.00");
@@ -44,7 +44,7 @@ describe("gerarPix", () => {
 
   it("guarda a chave Pix dentro do campo da conta", () => {
     expect(ler(codigo)["26"]).toContain("br.gov.bcb.pix");
-    expect(ler(codigo)["26"]).toContain("529.982.247-25");
+    expect(ler(codigo)["26"]).toContain("011152998224725");
   });
 
   it("termina com o CRC calculado sobre todo o resto", () => {
@@ -81,5 +81,14 @@ describe("chavePixValida", () => {
     expect(chavePixValida("minha chave")).toBe(false);
     expect(chavePixValida("joao@email")).toBe(false);
     expect(chavePixValida("")).toBe(false);
+  });
+});
+
+describe("formato da chave no Pix", () => {
+  it("preserva e-mail com @ e chave aleatória com hífens, telefone com +55", async () => {
+    const { normalizarChavePix } = await import("./pix");
+    expect(normalizarChavePix("Joao@Email.com")).toBe("joao@email.com");
+    expect(normalizarChavePix("123E4567E89B12D3A456426614174000")).toBe("123e4567-e89b-12d3-a456-426614174000");
+    expect(normalizarChavePix("55 71 99999-8888")).toBe("+5571999998888");
   });
 });

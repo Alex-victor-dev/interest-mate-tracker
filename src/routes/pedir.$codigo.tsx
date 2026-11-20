@@ -17,6 +17,7 @@ export const Route = createFileRoute("/pedir/$codigo")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { ind?: string } => (typeof s["ind"] === "string" ? { ind: s["ind"] } : {}),
   component: PedirPage,
 });
 
@@ -24,6 +25,7 @@ const campo = "w-full rounded-lg border border-border bg-background px-3 py-3 te
 
 function PedirPage() {
   const { codigo } = Route.useParams();
+  const { ind } = Route.useSearch();
   const enviar = useServerFn(enviarSolicitacao);
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
@@ -34,7 +36,7 @@ function PedirPage() {
 
   const submeter = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    const dados = { codigo, nome, telefone, valor: lerValor(valor) };
+    const dados = { codigo, nome, telefone, valor: lerValor(valor), ...(ind && /^[0-9a-f-]{36}$/i.test(ind) ? { ind } : {}) };
     const msg = validarSolicitacao(dados);
     if (msg) return setErro(msg);
     setErro(null);

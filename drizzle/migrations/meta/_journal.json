@@ -148,6 +148,13 @@
       "when": 1795129147325,
       "tag": "0020_minimo_amortizacao_configuravel",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795184389909,
+      "tag": "0021_indicacoes",
+      "breakpoints": true
     }
   ]
 }

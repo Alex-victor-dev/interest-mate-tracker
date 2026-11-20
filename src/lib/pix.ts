@@ -49,7 +49,8 @@ export function chavePixValida(chave: string) {
   const c = (chave ?? "").trim();
   if (!c) return false;
   const d = soDig(c);
-  if (/^[0-9a-f]{32}$/i.test(c)) return true;
+  if (/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(c)) return true;
+
   if (d.length === 11) return cpfValido(c);
   if (d.length === 14) return cnpjValido(c);
   if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c)) return true;
@@ -60,13 +61,28 @@ export function chavePixValida(chave: string) {
 export const rotuloChavePix = (chave: string) => {
   const c = (chave ?? "").trim();
   const d = soDig(c);
-  if (/^[0-9a-f]{32}$/i.test(c)) return "chave aleatória";
+  if (/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(c)) return "chave aleatória";
   if (d.length === 11) return "CPF";
   if (d.length === 14) return "CNPJ";
   if (c.includes("@")) return "e-mail";
   if (d.length >= 12 && d.startsWith("55")) return "telefone";
   return "chave";
 };
+
+/** Deixa a chave no formato exato que o Banco Central espera. */
+export function normalizarChavePix(chave: string) {
+  const c = (chave ?? "").trim();
+  const d = soDig(c);
+  if (/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(c)) {
+    const h = c.replace(/-/g, "").toLowerCase();
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+  if (c.includes("@")) return c.toLowerCase();
+  if (d.length === 11 && cpfValido(c)) return d;
+  if (d.length === 14) return d;
+  if (d.length >= 12 && d.startsWith("55")) return `+${d}`;
+  return c;
+}
 
 /**
  * Monta o Pix copia e cola. `valor` entra no código (cobrança dinâmica),
@@ -86,14 +102,13 @@ export function gerarPix(input: {
 
   const conta =
     campo("00", "br.gov.bcb.pix") +
-    campo("01", limpar(chave, 77)) +
-    (input.nome ? campo("02", limpar(input.nome, 40)) : "");
+    campo("01", normalizarChavePix(chave));
 
   const txid = (input.txid ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "***";
 
   const corpo =
     campo("00", "01") +
-    campo("01", "12") +
+    campo("01", "11") +
     campo("26", conta) +
     campo("52", "0000") +
     campo("53", "986") +

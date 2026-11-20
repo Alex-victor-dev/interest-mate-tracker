@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { minimoAmortizacao, aposFalha, codigoConfere, erroComprovante, estaBloqueado, FORMAS_PAGAMENTO, gerarCodigo, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, tokenLinkValido } from "./areaCliente";
 import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
+import { statusIndicacao } from "./indicacoes";
 import { hojeISO, mesAtual, somaMeses, statusCobranca } from "./finance";
 
 async function admin() {
@@ -299,7 +300,16 @@ async function montarArea(db: Db, a: Acesso) {
     };
   }));
 
+  const { data: inds } = await db.from("emprestimos").select("id, data_emprestimo, bonus_indicacao_pago_em, clientes!emprestimos_cliente_id_fkey(nome), cobrancas_juros(mes_referencia, status)")
+    .eq("user_id", a.user_id).eq("indicador_cliente_id", a.cliente_id);
+  const indicacoes = (inds ?? []).map((i: any) => ({
+    id: i.id as string, data: i.data_emprestimo as string,
+    nome: String(i.clientes?.nome ?? "").trim().split(/\s+/)[0] ?? "",
+    status: statusIndicacao(i.cobrancas_juros ?? [], i.bonus_indicacao_pago_em),
+  }));
   return {
+    linkIndicacao: `/pedir/${a.user_id}?ind=${a.cliente_id}`,
+    indicacoes,
     primeiroNome: (cliente?.nome ?? "").trim().split(/\s+/)[0] ?? "",
     credor: { nome: credor?.nome ?? "Seu credor", telefone: credor?.telefone ?? null },
     contratos,
