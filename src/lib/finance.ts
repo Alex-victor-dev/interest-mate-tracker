@@ -20,6 +20,8 @@ export type Emprestimo = {
   observacoes: string | null;
   /** Valor fixo em R$ somado por dia de atraso (0 = sem juros diário). */
   juros_diario?: number;
+  /** A cada quantos dias de atraso o acréscimo é somado (1 = todo dia, 2 = a cada 2 dias, etc.). */
+  juros_atraso_cada_dias?: number;
   /** Sócio dono do capital (null = dinheiro do próprio credor). */
   socio_id?: string | null;
   /** Parte da taxa mensal que vai para o sócio, em % do principal. */
@@ -185,9 +187,23 @@ export const diasDeAtraso = (c: Cobranca, hoje = hojeISO()) => {
   return Math.max(0, Math.round(ms / 86400000));
 };
 
-/** Valor a cobrar hoje: juros do mês + valor diário fixo × dias de atraso. */
-export const valorComAtraso = (c: Cobranca, jurosDiario = 0, hoje = hojeISO()) =>
-  Math.round((c.valor_previsto + diasDeAtraso(c, hoje) * (Number(jurosDiario) || 0)) * 100) / 100;
+/** Quantos blocos completos de atraso já venceram (ex.: 5 dias com bloco de 2 = 2 blocos). */
+export const blocosDeAtraso = (dias: number, cadaDias = 1) =>
+  dias > 0 ? Math.floor(dias / Math.max(1, Math.floor(Number(cadaDias) || 1))) : 0;
+
+/** Valor a cobrar hoje: juros do mês + acréscimo × blocos completos de dias de atraso. */
+export const valorComAtraso = (c: Cobranca, jurosDiario = 0, hoje = hojeISO(), cadaDias = 1) => {
+  const blocos = blocosDeAtraso(diasDeAtraso(c, hoje), cadaDias);
+  return Math.round((c.valor_previsto + blocos * (Number(jurosDiario) || 0)) * 100) / 100;
+};
+
+/** Texto curto da regra de atraso: "R$ 20,00 por dia" ou "R$ 50,00 a cada 2 dias". */
+export const textoAtraso = (valor = 0, cadaDias = 1) => {
+  const v = Number(valor) || 0;
+  if (v <= 0) return "Não cobra";
+  const n = Math.max(1, Math.floor(Number(cadaDias) || 1));
+  return n === 1 ? `${brl(v)} por dia` : `${brl(v)} a cada ${n} dias`;
+};
 
 /**
  * Divide o juros do mês entre sócio e credor. Ex.: R$ 1.000 a 30% com sócio a 10%

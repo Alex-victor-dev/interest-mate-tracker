@@ -169,6 +169,13 @@
       "when": 1795188987727,
       "tag": "0023_amortizacao_independente",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796604220954,
+      "tag": "0024_juros_atraso_cada_dias",
+      "breakpoints": true
     }
   ]
 }

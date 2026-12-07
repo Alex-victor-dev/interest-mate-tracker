@@ -93,7 +93,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, socio_id, taxa_socio, base_juros, amortizacao_habilitada, amortizacao_modo, tipo_participacao_socio, amortizacao_minimo_tipo, amortizacao_minimo",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, juros_atraso_cada_dias, socio_id, taxa_socio, base_juros, amortizacao_habilitada, amortizacao_modo, tipo_participacao_socio, amortizacao_minimo_tipo, amortizacao_minimo",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;
@@ -102,6 +102,7 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
     valor_principal: Number(e.valor_principal),
     taxa_juros_mensal: Number(e.taxa_juros_mensal),
     juros_diario: Number(e.juros_diario ?? 0),
+    juros_atraso_cada_dias: Number(e.juros_atraso_cada_dias ?? 1),
     taxa_socio: e.taxa_socio === null ? null : Number(e.taxa_socio),
   })) as Emprestimo[];
 };
@@ -132,8 +133,8 @@ export const definirMinimoAmortizacao = async (id: string, tipo: "percentual_jur
   if (error) throw error;
 };
 
-export const atualizarJurosDiario = async (id: string, valor: number) => {
-  const { error } = await supabase.from("emprestimos").update({ juros_diario: valor }).eq("id", id);
+export const atualizarJurosDiario = async (id: string, valor: number, cadaDias = 1) => {
+  const { error } = await supabase.from("emprestimos").update({ juros_diario: valor, juros_atraso_cada_dias: Math.max(1, Math.floor(cadaDias)) }).eq("id", id);
   if (error) throw error;
 };
 

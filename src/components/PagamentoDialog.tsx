@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { Modal } from "@/components/Modal";
 import { registrarPagamento } from "@/lib/db";
-import { brl, diasDeAtraso, hojeISO, valorComAtraso, type Cobranca } from "@/lib/finance";
+import { blocosDeAtraso, brl, diasDeAtraso, hojeISO, valorComAtraso, type Cobranca } from "@/lib/finance";
 
 export function PagamentoDialog({
   cobranca,
@@ -11,16 +11,20 @@ export function PagamentoDialog({
   onFechar,
   onSalvo,
   jurosDiario = 0,
+  cadaDias = 1,
 }: {
   jurosDiario?: number;
+  cadaDias?: number;
   cobranca: Cobranca;
   nomeCliente: string;
   onFechar: () => void;
   onSalvo: () => void;
 }) {
-  const [valor, setValor] = useState(String(valorComAtraso(cobranca, jurosDiario)).replace(".", ","));
+  const [valor, setValor] = useState(String(valorComAtraso(cobranca, jurosDiario, hojeISO(), cadaDias)).replace(".", ","));
   const [data, setData] = useState(hojeISO());
   const [salvando, setSalvando] = useState(false);
+  const dias = diasDeAtraso(cobranca);
+  const blocos = blocosDeAtraso(dias, cadaDias);
 
   const salvar = async () => {
     const numero = Number(valor.replace(/\./g, "").replace(",", "."));
@@ -43,9 +47,9 @@ export function PagamentoDialog({
     <Modal titulo={`Pagamento de juros — ${nomeCliente}`} onFechar={onFechar}>
       <p className="text-xs text-muted-foreground">
         Previsto: <b>{brl(cobranca.valor_previsto)}</b>
-        {jurosDiario > 0 && diasDeAtraso(cobranca) > 0 && (
+        {jurosDiario > 0 && blocos > 0 && (
           <>
-            {" "}+ {diasDeAtraso(cobranca)} dia(s) × {brl(jurosDiario)} = <b>{brl(valorComAtraso(cobranca, jurosDiario))}</b>
+            {" "}+ {cadaDias > 1 ? `${blocos}× ${brl(jurosDiario)} (${dias}d, a cada ${cadaDias}d)` : `${dias} dia(s) × ${brl(jurosDiario)}`} = <b>{brl(valorComAtraso(cobranca, jurosDiario, hojeISO(), cadaDias))}</b>
           </>
         )}
       </p>

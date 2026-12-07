@@ -106,6 +106,12 @@ describe("juros diário por atraso", () => {
   it("soma R$20 por dia: 3 dias de atraso = 360", () => expect(_vca(c, 20, "2026-12-12")).toBe(360));
   it("sem atraso não soma", () => expect(_vca(c, 20, "2026-12-09")).toBe(300));
   it("sem juros diário fica o valor do mês", () => expect(_vca(c, 0, "2026-12-20")).toBe(300));
+  it("a cada 2 dias soma R$50: 1 dia = 300, 2 dias = 350, 3 dias = 350, 4 dias = 400", () => {
+    expect(_vca(c, 50, "2026-12-10", 2)).toBe(300);
+    expect(_vca(c, 50, "2026-12-11", 2)).toBe(350);
+    expect(_vca(c, 50, "2026-12-12", 2)).toBe(350);
+    expect(_vca(c, 50, "2026-12-13", 2)).toBe(400);
+  });
 });
 
 describe("divisaoJuros", () => {

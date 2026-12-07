@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { minimoAmortizacao, aposFalha, codigoConfere, erroComprovante, estaBloqueado, FORMAS_PAGAMENTO, gerarCodigo, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, tokenLinkValido } from "./areaCliente";
 import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
 import { statusIndicacao } from "./indicacoes";
-import { hojeISO, mesAtual, somaMeses, statusCobranca } from "./finance";
+import { hojeISO, mesAtual, somaMeses, statusCobranca, valorComAtraso } from "./finance";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -262,7 +262,7 @@ async function montarArea(db: Db, a: Acesso) {
     db.from("clientes").select("nome").eq("id", a.cliente_id).eq("user_id", a.user_id).maybeSingle(),
     db.from("credor_perfil").select("nome, telefone").eq("user_id", a.user_id).maybeSingle(),
     db.from("emprestimos")
-      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, amortizacao_modo, juros_diario, amortizacao_minimo_tipo, amortizacao_minimo")
+      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, amortizacao_modo, juros_diario, juros_atraso_cada_dias, amortizacao_minimo_tipo, amortizacao_minimo")
       .eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("data_emprestimo", { ascending: false }),
   ]);
   const ids = (emps ?? []).map((e) => e.id);
@@ -291,7 +291,8 @@ async function montarArea(db: Db, a: Acesso) {
       const cc = { ...c, valor_previsto: Number(c.valor_previsto), valor_pago: c.valor_pago == null ? null : Number(c.valor_pago), status: c.status as "pendente" };
       const jurosPagos = (partes.data ?? []).filter((x) => x.cobranca_id === c.id && (x.tipo === "juros_periodo" || x.tipo === "desconto")).reduce((t, x) => t + Number(x.valor), 0);
       const jurosRestantes = c.data_pagamento || c.status === "pago" ? 0 : Math.max(0, Math.round((cc.valor_previsto - jurosPagos) * 100) / 100);
-      return { id: c.id, jurosRestantes, mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
+      const valorAtualizado = valorComAtraso(cc, Number(e.juros_diario ?? 0), hoje, Number(e.juros_atraso_cada_dias ?? 1));
+      return { id: c.id, jurosRestantes, valorAtualizado, mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
     });
     const pagamentos = (pag.data ?? []).filter((p) => p.emprestimo_id === e.id).map((p) => ({
       data: p.data_pagamento, total: Number(p.valor_total), desconto: Number(p.valor_desconto), estorno: !!p.estorno_de,
@@ -322,6 +323,7 @@ async function montarArea(db: Db, a: Acesso) {
       saldo,
       jurosMes,
       jurosDiario: Number(e.juros_diario ?? 0),
+      jurosAtrasoCadaDias: Number(e.juros_atraso_cada_dias ?? 1),
       amortizacaoHabilitada: e.status === "ativo" && !!e.amortizacao_habilitada,
       amortizacaoIndependente: e.status === "ativo" && !!e.amortizacao_habilitada && e.amortizacao_modo === "independente" && !!e.base_juros,
       minimoTipo: (e.amortizacao_minimo_tipo ?? null) as string | null,

@@ -28,6 +28,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bloqueado_ate?: string | null
           cliente_id: string
@@ -74,6 +75,7 @@ export type Database = {
           novo: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           alterado_por?: string | null
           anterior: boolean
@@ -113,6 +115,7 @@ export type Database = {
           socio_user_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           credor_user_id: string
@@ -154,6 +157,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cpf?: string | null
           created_at?: string
@@ -190,6 +194,7 @@ export type Database = {
           valor_pago: number | null
           valor_previsto: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_pagamento?: string | null
@@ -245,7 +250,9 @@ export type Database = {
           user_id: string
           valor_amortizacao: number
           valor_juros: number
+          confirmar_amortizacao_avulsa: string | null
         }
+        ComputedFields: "confirmar_amortizacao_avulsa"
         Insert: {
           caminho: string
           cliente_id: string
@@ -330,6 +337,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chave_pix?: string | null
           cidade?: string | null
@@ -370,6 +378,7 @@ export type Database = {
           nome_arquivo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           caminho: string
           cliente_id: string
@@ -422,6 +431,7 @@ export type Database = {
           dia_vencimento: number
           id: string
           indicador_cliente_id: string | null
+          juros_atraso_cada_dias: number
           juros_diario: number
           observacoes: string | null
           repasse: boolean
@@ -434,6 +444,7 @@ export type Database = {
           user_id: string
           valor_principal: number
         }
+        ComputedFields: never
         Insert: {
           amortizacao_habilitada?: boolean
           amortizacao_minimo?: number | null
@@ -450,6 +461,7 @@ export type Database = {
           dia_vencimento?: number
           id?: string
           indicador_cliente_id?: string | null
+          juros_atraso_cada_dias?: number
           juros_diario?: number
           observacoes?: string | null
           repasse?: boolean
@@ -478,6 +490,7 @@ export type Database = {
           dia_vencimento?: number
           id?: string
           indicador_cliente_id?: string | null
+          juros_atraso_cada_dias?: number
           juros_diario?: number
           observacoes?: string | null
           repasse?: boolean
@@ -525,6 +538,7 @@ export type Database = {
           tipo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ator: string
           created_at?: string
@@ -559,11 +573,11 @@ export type Database = {
         Row: {
           anexos: string[]
           base_juros: string | null
-          cliente: Json
+          cliente: NonNullable<Json>
           cliente_id: string | null
           condicoes: string | null
           created_at: string
-          credor: Json
+          credor: NonNullable<Json>
           data_inicio: string
           data_vencimento: string
           dia_vencimento: number
@@ -583,14 +597,15 @@ export type Database = {
           user_id: string
           valor_principal: number
         }
+        ComputedFields: never
         Insert: {
           anexos?: string[]
           base_juros?: string | null
-          cliente?: Json
+          cliente?: NonNullable<Json>
           cliente_id?: string | null
           condicoes?: string | null
           created_at?: string
-          credor: Json
+          credor: NonNullable<Json>
           data_inicio: string
           data_vencimento: string
           dia_vencimento?: number
@@ -613,11 +628,11 @@ export type Database = {
         Update: {
           anexos?: string[]
           base_juros?: string | null
-          cliente?: Json
+          cliente?: NonNullable<Json>
           cliente_id?: string | null
           condicoes?: string | null
           created_at?: string
-          credor?: Json
+          credor?: NonNullable<Json>
           data_inicio?: string
           data_vencimento?: string
           dia_vencimento?: number
@@ -651,6 +666,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           antecipacao?: boolean
           cliente_id?: string | null
@@ -702,6 +718,7 @@ export type Database = {
           user_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           cobranca_id?: string | null
           created_at?: string
@@ -763,6 +780,7 @@ export type Database = {
           valor_desconto: number
           valor_total: number
         }
+        ComputedFields: never
         Insert: {
           chave_idempotencia?: string | null
           cobranca_id?: string | null
@@ -824,6 +842,7 @@ export type Database = {
           user_id: string
           valor_principal_pago: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_quitacao: string
@@ -859,6 +878,7 @@ export type Database = {
           tipo_participacao: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           emprestimo_id: string
           id?: string
@@ -902,6 +922,7 @@ export type Database = {
           telefone: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           convite_token?: string
           created_at?: string
@@ -934,6 +955,7 @@ export type Database = {
           user_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -973,7 +995,10 @@ export type Database = {
     Functions: {
       confirmar_amortizacao_avulsa: {
         Args: {
-          k: Database["public"]["Tables"]["comprovantes_pagamento"]["Row"]
+          k: Omit<
+            Database["public"]["Tables"]["comprovantes_pagamento"]["Row"],
+            Database["public"]["Tables"]["comprovantes_pagamento"]["ComputedFields"]
+          >
         }
         Returns: string
       }

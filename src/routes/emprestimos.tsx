@@ -11,7 +11,7 @@ import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalida
 import { atualizarJurosDiario, definirAmortizacao, definirModoAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
-import { brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
+import { blocosDeAtraso, brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, textoAtraso, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
 
 export const Route = createFileRoute("/emprestimos")({
   head: () => ({
@@ -127,10 +127,10 @@ function EmprestimosPage() {
               {e.status === "ativo" && proxima && (
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs">
                   <span>
-                    Juros de {dataBR(proxima.data_vencimento)}: <b>{brl(valorComAtraso(proxima, e.juros_diario))}</b>{" "}
-                    {(e.juros_diario ?? 0) > 0 && diasDeAtraso(proxima) > 0 && (
+                    Juros de {dataBR(proxima.data_vencimento)}: <b>{brl(valorComAtraso(proxima, e.juros_diario, undefined, e.juros_atraso_cada_dias ?? 1))}</b>{" "}
+                    {(e.juros_diario ?? 0) > 0 && blocosDeAtraso(diasDeAtraso(proxima), e.juros_atraso_cada_dias ?? 1) > 0 && (
                       <span className="text-destructive">
-                        ({brl(proxima.valor_previsto)} + {diasDeAtraso(proxima)} dia(s) × {brl(e.juros_diario ?? 0)}){" "}
+                        ({brl(proxima.valor_previsto)} + {(e.juros_atraso_cada_dias ?? 1) > 1 ? `${blocosDeAtraso(diasDeAtraso(proxima), e.juros_atraso_cada_dias ?? 1)}× ${brl(e.juros_diario ?? 0)}` : `${diasDeAtraso(proxima)}d × ${brl(e.juros_diario ?? 0)}`}){" "}
                       </span>
                     )}
                     <StatusBadge status={statusCobranca(proxima)} />
@@ -220,7 +220,7 @@ function EmprestimosPage() {
                 >
                   <span className="text-muted-foreground">Juros diário por atraso</span>
                   <span className="font-medium">
-                    {(e.juros_diario ?? 0) > 0 ? `${brl(e.juros_diario ?? 0)} por dia` : "Não cobra"} · <u>Alterar</u>
+                    {textoAtraso(e.juros_diario, e.juros_atraso_cada_dias)} · <u>Alterar</u>
                   </span>
                 </button>
               )}
@@ -241,6 +241,7 @@ function EmprestimosPage() {
         <PagamentoDialog
           cobranca={pagando.cobranca}
           jurosDiario={(emprestimos.data ?? []).find((x) => x.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
+          cadaDias={(emprestimos.data ?? []).find((x) => x.id === pagando.cobranca.emprestimo_id)?.juros_atraso_cada_dias ?? 1}
           nomeCliente={pagando.nome}
           onFechar={() => setPagando(null)}
           onSalvo={() => {
@@ -370,18 +371,24 @@ function JurosDiarioDialog({
   onSalvo: () => void;
 }) {
   const [valor, setValor] = useState(String(emprestimo.juros_diario ?? 0).replace(".", ","));
+  const [cadaDias, setCadaDias] = useState(String(emprestimo.juros_atraso_cada_dias ?? 1));
   const [salvando, setSalvando] = useState(false);
 
   const salvar = async () => {
     const numero = Number((valor || "0").replace(/\./g, "").replace(",", "."));
+    const dias = Math.floor(Number(cadaDias));
     if (!(numero >= 0) || numero > 100000) {
       toast.error("Informe um valor válido (0 para não cobrar).");
       return;
     }
+    if (!(dias >= 1) || dias > 365) {
+      toast.error("Informe um período entre 1 e 365 dias.");
+      return;
+    }
     setSalvando(true);
     try {
-      await atualizarJurosDiario(emprestimo.id, Math.round(numero * 100) / 100);
-      toast.success("Juros diário salvo");
+      await atualizarJurosDiario(emprestimo.id, Math.round(numero * 100) / 100, dias);
+      toast.success("Regra de atraso salva");
       onSalvo();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao salvar");
@@ -390,16 +397,25 @@ function JurosDiarioDialog({
   };
 
   return (
-    <Modal titulo={`Juros diário — ${nomeCliente}`} onFechar={onFechar}>
+    <Modal titulo={`Acréscimo por atraso — ${nomeCliente}`} onFechar={onFechar}>
       <p className="text-xs text-muted-foreground">
-        Valor somado por cada dia de atraso, junto com o juros do mês. Ex.: R$ 20,00 por dia. Use 0 para não cobrar.
+        Valor somado junto com o juros do mês a cada período de atraso. Ex.: R$ 50,00 a cada 2 dias ou R$ 20,00 a cada 1 dia. Use 0 para não cobrar.
       </p>
       <label className="block">
-        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Valor por dia (R$)</span>
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">Valor do acréscimo (R$)</span>
         <input
           value={valor}
           onChange={(e) => setValor(e.target.value)}
           inputMode="decimal"
+          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-semibold uppercase text-muted-foreground">A cada quantos dias de atraso</span>
+        <input
+          value={cadaDias}
+          onChange={(e) => setCadaDias(e.target.value)}
+          inputMode="numeric"
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
         />
       </label>

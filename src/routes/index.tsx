@@ -112,8 +112,10 @@ function Painel() {
   // Lembretes: atrasadas (todo dia até pagar), vencendo hoje ou daqui a dois dias.
   const chavePix =
     perfil.data?.chave_pix && chavePixValida(perfil.data.chave_pix) ? perfil.data.chave_pix : null;
-  const totalDe = (c: Cobranca) =>
-    valorComAtraso(c, emps.find((e) => e.id === c.emprestimo_id)?.juros_diario ?? 0);
+  const totalDe = (c: Cobranca) => {
+    const emp = emps.find((e) => e.id === c.emprestimo_id);
+    return valorComAtraso(c, emp?.juros_diario ?? 0, undefined, emp?.juros_atraso_cada_dias ?? 1);
+  };
   const pixDe = (c: Cobranca) => {
     if (!chavePix) return null;
     try {
@@ -294,6 +296,7 @@ function Painel() {
         <PagamentoDialog
           cobranca={pagando.cobranca}
           jurosDiario={emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
+          cadaDias={emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.juros_atraso_cada_dias ?? 1}
           nomeCliente={pagando.nome}
           onFechar={() => setPagando(null)}
           onSalvo={() => {

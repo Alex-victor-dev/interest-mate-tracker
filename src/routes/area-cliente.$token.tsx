@@ -9,7 +9,7 @@ import { Modal } from "@/components/Modal";
 import { minimoAmortizacao, erroComprovante, FORMAS_PAGAMENTO, MAX_COMPROVANTE_BYTES, TIPOS_COMPROVANTE, type FormaPagamento } from "@/lib/areaCliente";
 import { areaPorCodigo, areaPorConta, enviarComprovantePorCodigo, enviarComprovantePorConta, vincularContaCliente, type AreaCliente } from "@/lib/areaCliente.functions";
 import { rotuloBaseJuros } from "@/lib/baseJuros";
-import { brl, dataBR, hojeISO, nomeMes } from "@/lib/finance";
+import { brl, dataBR, hojeISO, nomeMes, textoAtraso } from "@/lib/finance";
 import { telefoneWhatsApp } from "@/lib/lembretes";
 import { ROTULO_INDICACAO } from "@/lib/indicacoes";
 import { lerComprovante, temDados, type DadosComprovante } from "@/lib/comprovantePix";
@@ -262,7 +262,7 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
           </div>
           <p className="text-[11px] text-muted-foreground">
             Base dos juros: {c.base ? rotuloBaseJuros[c.base] : "não definida no contrato · calculados sobre o valor original"}.
-            {c.jurosDiario > 0 && ` Em atraso: ${brl(c.jurosDiario)} por dia.`}
+            {c.jurosDiario > 0 && ` Em atraso: ${textoAtraso(c.jurosDiario, c.jurosAtrasoCadaDias)}.`}
           </p>
 
           <div>
@@ -276,6 +276,7 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
                     <p className="font-medium capitalize">{nomeMes(cb.mes)}</p>
                     <p className="text-[11px] text-muted-foreground">
                       Vence {dataBR(cb.vencimento)} · {brl(cb.previsto)}
+                      {cb.situacao === "atrasado" && cb.valorAtualizado > cb.previsto && <span className="font-semibold text-destructive"> · hoje {brl(cb.valorAtualizado)}</span>}
                       {cb.situacao === "pago" && cb.pago != null && ` · pago ${brl(cb.pago)}${cb.dataPagamento ? ` em ${dataBR(cb.dataPagamento)}` : ""}`}
                     </p>
                   </div>
