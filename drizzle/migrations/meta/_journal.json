@@ -176,6 +176,13 @@
       "when": 1796604220954,
       "tag": "0024_juros_atraso_cada_dias",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796920124415,
+      "tag": "0025_desfazer_pagamento_1h",
+      "breakpoints": true
     }
   ]
 }

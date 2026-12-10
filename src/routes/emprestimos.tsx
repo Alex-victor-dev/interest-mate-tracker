@@ -8,10 +8,10 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, definirAmortizacao, definirModoAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, type Socio } from "@/lib/db";
+import { atualizarJurosDiario, definirAmortizacao, definirModoAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, desfazerPagamento, type Socio } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
-import { blocosDeAtraso, brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, textoAtraso, valorComAtraso, statusCobranca, type Cobranca, type Emprestimo } from "@/lib/finance";
+import { blocosDeAtraso, brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, textoAtraso, valorComAtraso, statusCobranca, minutosParaDesfazer, type Cobranca, type Emprestimo } from "@/lib/finance";
 
 export const Route = createFileRoute("/emprestimos")({
   head: () => ({
@@ -98,6 +98,7 @@ function EmprestimosPage() {
           const proxima = cobs
             .filter((c) => statusCobranca(c) !== "pago")
             .sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento))[0];
+          const desfazivel = cobs.find((c) => c.data_pagamento && minutosParaDesfazer(c.pago_registrado_em) > 0);
           return (
             <div key={e.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-start justify-between">
@@ -140,6 +141,28 @@ function EmprestimosPage() {
                     className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground"
                   >
                     Registrar pagamento
+                  </button>
+                </div>
+              )}
+              {desfazivel && (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs">
+                  <span className="min-w-0 text-muted-foreground">
+                    Pago {brl(desfazivel.valor_pago ?? 0)} ({dataBR(desfazivel.data_vencimento)}) · desfazer disponível por {minutosParaDesfazer(desfazivel.pago_registrado_em)} min
+                  </span>
+                  <button
+                    className="shrink-0 rounded-lg border border-destructive px-3 py-1.5 text-[11px] font-semibold text-destructive"
+                    onClick={async () => {
+                      if (!confirm("Desfazer este pagamento? A cobrança volta a ficar em aberto.")) return;
+                      try {
+                        await desfazerPagamento(desfazivel.id, desfazivel.data_vencimento);
+                        invalidar();
+                        toast.success("Pagamento desfeito. A cobrança voltou a ficar em aberto.");
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Não foi possível desfazer.");
+                      }
+                    }}
+                  >
+                    Desfazer pagamento
                   </button>
                 </div>
               )}

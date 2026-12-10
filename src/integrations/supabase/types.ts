@@ -188,6 +188,7 @@ export type Database = {
           emprestimo_id: string
           id: string
           mes_referencia: string
+          pago_registrado_em: string | null
           status: string
           updated_at: string
           user_id: string
@@ -202,6 +203,7 @@ export type Database = {
           emprestimo_id: string
           id?: string
           mes_referencia: string
+          pago_registrado_em?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -215,6 +217,7 @@ export type Database = {
           emprestimo_id?: string
           id?: string
           mes_referencia?: string
+          pago_registrado_em?: string | null
           status?: string
           updated_at?: string
           user_id?: string

@@ -153,3 +153,13 @@ describe("abatimento parcial de juros", () => {
     expect(aplicarAbatimento(200, 300, 500)).toEqual({ total: 500, quitada: true, falta: 0 });
   });
 });
+
+import { minutosParaDesfazer } from "./finance";
+describe("janela de 1 hora para desfazer pagamento", () => {
+  const t = Date.parse("2026-12-10T12:00:00Z");
+  it("dentro de 1h permite, depois bloqueia", () => {
+    expect(minutosParaDesfazer("2026-12-10T11:30:00Z", t)).toBe(30);
+    expect(minutosParaDesfazer("2026-12-10T10:59:00Z", t)).toBe(0);
+    expect(minutosParaDesfazer(null, t)).toBe(0);
+  });
+});

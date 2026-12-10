@@ -167,7 +167,7 @@ export const listarCobrancas = async (): Promise<Cobranca[]> => {
   const { data, error } = await supabase
     .from("cobrancas_juros")
     .select(
-      "id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status",
+      "id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status, pago_registrado_em",
     )
     .order("data_vencimento");
   if (error) throw error;
@@ -247,7 +247,7 @@ export const registrarPagamento = async (input: {
     .update(
       input.quitada === false
         ? { valor_pago: input.valor_pago }
-        : { valor_pago: input.valor_pago, data_pagamento: input.data_pagamento, status: "pago" },
+        : { valor_pago: input.valor_pago, data_pagamento: input.data_pagamento, status: "pago", pago_registrado_em: new Date().toISOString() },
     )
     .eq("id", input.cobranca_id);
   if (error) throw error;

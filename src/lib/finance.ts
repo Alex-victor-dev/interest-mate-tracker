@@ -44,8 +44,13 @@ export type Cobranca = {
   data_vencimento: string;
   valor_pago: number | null;
   data_pagamento: string | null;
+  pago_registrado_em?: string | null;
   status: "pendente" | "pago" | "atrasado";
 };
+
+/** Minutos que ainda restam para desfazer um pagamento (janela de 1 hora); 0 = expirado. */
+export const minutosParaDesfazer = (registradoEm: string | null | undefined, agora = Date.now()) =>
+  registradoEm ? Math.max(0, Math.ceil((new Date(registradoEm).getTime() + 3600_000 - agora) / 60_000)) : 0;
 
 export const brl = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor || 0);
