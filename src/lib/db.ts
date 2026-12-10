@@ -239,14 +239,16 @@ export const registrarPagamento = async (input: {
   cobranca_id: string;
   valor_pago: number;
   data_pagamento: string;
+  /** false = abatimento parcial: guarda o valor e a cobrança segue em aberto. */
+  quitada?: boolean;
 }) => {
   const { error } = await supabase
     .from("cobrancas_juros")
-    .update({
-      valor_pago: input.valor_pago,
-      data_pagamento: input.data_pagamento,
-      status: "pago",
-    })
+    .update(
+      input.quitada === false
+        ? { valor_pago: input.valor_pago }
+        : { valor_pago: input.valor_pago, data_pagamento: input.data_pagamento, status: "pago" },
+    )
     .eq("id", input.cobranca_id);
   if (error) throw error;
 };

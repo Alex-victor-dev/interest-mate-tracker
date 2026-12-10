@@ -129,7 +129,7 @@ export const primeiroMes = (e: Pick<Emprestimo, "data_emprestimo" | "dia_vencime
 
 /** Status derivado da cobrança com base na data atual. */
 export const statusCobranca = (c: Cobranca, hoje = hojeISO()): Cobranca["status"] => {
-  if (c.data_pagamento || (c.valor_pago ?? 0) > 0) return "pago";
+  if (c.data_pagamento) return "pago";
   return c.data_vencimento < hoje ? "atrasado" : "pendente";
 };
 
@@ -140,7 +140,7 @@ export const resumoJurosMes = (cobrancas: Cobranca[], mes = mesAtual()) => {
     .reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const aReceber = cobrancas
     .filter((c) => c.mes_referencia === mes && statusCobranca(c) !== "pago")
-    .reduce((s, c) => s + c.valor_previsto, 0);
+    .reduce((s, c) => s + Math.max(0, c.valor_previsto - (c.valor_pago ?? 0)), 0);
   return { recebido, aReceber, total: Math.round((recebido + aReceber) * 100) / 100 };
 };
 
@@ -195,6 +195,12 @@ export const blocosDeAtraso = (dias: number, cadaDias = 1) =>
 export const valorComAtraso = (c: Cobranca, jurosDiario = 0, hoje = hojeISO(), cadaDias = 1) => {
   const blocos = blocosDeAtraso(diasDeAtraso(c, hoje), cadaDias);
   return Math.round((c.valor_previsto + blocos * (Number(jurosDiario) || 0)) * 100) / 100;
+};
+
+/** Abatimento: soma ao já pago; só fecha a cobrança quando cobre juros + atraso devidos. */
+export const aplicarAbatimento = (jaPago: number, valor: number, devido: number) => {
+  const total = Math.round(((Number(jaPago) || 0) + valor) * 100) / 100;
+  return { total, quitada: total >= devido, falta: Math.max(0, Math.round((devido - total) * 100) / 100) };
 };
 
 /** Texto curto da regra de atraso: "R$ 20,00 por dia" ou "R$ 50,00 a cada 2 dias". */

@@ -290,7 +290,7 @@ async function montarArea(db: Db, a: Acesso) {
     const cobrancas = (cob.data ?? []).filter((c) => c.emprestimo_id === e.id).map((c) => {
       const cc = { ...c, valor_previsto: Number(c.valor_previsto), valor_pago: c.valor_pago == null ? null : Number(c.valor_pago), status: c.status as "pendente" };
       const jurosPagos = (partes.data ?? []).filter((x) => x.cobranca_id === c.id && (x.tipo === "juros_periodo" || x.tipo === "desconto")).reduce((t, x) => t + Number(x.valor), 0);
-      const jurosRestantes = c.data_pagamento || c.status === "pago" ? 0 : Math.max(0, Math.round((cc.valor_previsto - jurosPagos) * 100) / 100);
+      const jurosRestantes = c.data_pagamento || c.status === "pago" ? 0 : Math.max(0, Math.round((cc.valor_previsto - Math.max(jurosPagos, cc.valor_pago ?? 0)) * 100) / 100);
       const valorAtualizado = valorComAtraso(cc, Number(e.juros_diario ?? 0), hoje, Number(e.juros_atraso_cada_dias ?? 1));
       return { id: c.id, jurosRestantes, valorAtualizado, mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
     });

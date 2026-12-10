@@ -145,3 +145,11 @@ describe("previsão mensal com todos pagando", () => {
     expect(previsaoMensal([])).toEqual({ itens: [], total: 0, credor: 0, socio: 0 });
   });
 });
+
+import { aplicarAbatimento } from "./finance";
+describe("abatimento parcial de juros", () => {
+  it("valor menor mantém aberta e acumula", () => {
+    expect(aplicarAbatimento(0, 200, 500)).toEqual({ total: 200, quitada: false, falta: 300 });
+    expect(aplicarAbatimento(200, 300, 500)).toEqual({ total: 500, quitada: true, falta: 0 });
+  });
+});
