@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { criarAcordoAgrupadoSchema, criarAcordoSchema, somarOrigens, resumoParcela, simularAcordo } from "./acordos";
+import { criarAcordoAgrupadoSchema, criarAcordoSchema, somarOrigens, capitaisDoAcordo, divisaoParcelaAcordo, resumoParcela, simularAcordo } from "./acordos";
 
 describe("acordos SAC", () => {
   const origens = [
@@ -52,5 +52,42 @@ describe("acordos SAC", () => {
   it("recusa prazos, valores e datas inválidos", () => {
     expect(()=>simularAcordo({montante:7200,taxa:20,quantidade:0,primeiro:"2027-01-01"})).toThrow();
     expect(()=>simularAcordo({montante:7200,taxa:20,quantidade:6,primeiro:"2027-02-30"})).toThrow();
+  });
+});
+
+describe("capital e juros negociados do sócio — exemplos fictícios", () => {
+  const origem = "11111111-1111-4111-8111-111111111111", socio = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const os = [{emprestimo:origem,principalEsperado:3400,jurosEsperados:0,socioEsperado:socio,taxaSocio:5},{emprestimo:"22222222-2222-4222-8222-222222222222",principalEsperado:4000,jurosEsperados:0}];
+  it("divide desconto proporcionalmente sem transformar juros antigos em capital", () => {
+    expect(capitaisDoAcordo(7200,os).map(o=>o.capital)).toEqual([3308.11,3891.89]);
+    expect(capitaisDoAcordo(7600,os).map(o=>o.capital)).toEqual([3400,4000]);
+  });
+  const partes = [{emprestimo_id:origem,socio_id:socio,taxa_socio:5,capital_socio:3400}];
+  it("5% sobre o capital do sócio, não sobre o total nem sobre os juros da cliente", () => {
+    const p = {saldo_inicial:7400,amortizacao:1233.33,juros:1480,valor_pago:2713.33};
+    expect(divisaoParcelaAcordo(7400,p,partes)[0]).toMatchObject({jurosPrevistos:170,capitalRecebido:566.67,repasse:736.67});
+    expect(divisaoParcelaAcordo(7400,p,[{...partes[0]!,taxa_socio:10}])[0]?.jurosPrevistos).toBe(340);
+  });
+  it("comprovante ou pagamento parcial de juros não libera juros nem principal", () => {
+    const p = {saldo_inicial:7400,amortizacao:1233.33,juros:1480,valor_pago:230};
+    expect(divisaoParcelaAcordo(7400,p,partes)[0]).toMatchObject({capitalRecebido:0,jurosRecebidos:0,repasse:0,saldoRestante:3400});
+    expect(divisaoParcelaAcordo(7400,{...p,valor_pago:1580},partes)[0]).toMatchObject({capitalRecebido:45.95,jurosRecebidos:170});
+  });
+  it("devolve todo capital, inclusive centavos finais, com juros decrescentes", () => {
+    const linhas=simularAcordo({montante:7400,taxa:20,quantidade:6,primeiro:"2027-01-01"}).map(p=>divisaoParcelaAcordo(7400,{saldo_inicial:p.saldoInicial,amortizacao:p.amortizacao,juros:p.juros,valor_pago:p.total},partes)[0]!);
+    expect(Math.round(linhas.reduce((s,p)=>s+p.capitalRecebido,0)*100)).toBe(340000);
+    expect(linhas.at(-1)?.saldoRestante).toBe(0);
+    expect(linhas[1]!.jurosPrevistos).toBeLessThan(linhas[0]!.jurosPrevistos);
+  });
+  it("vários sócios nunca recebem mais que o principal e juros da parcela", () => {
+    const os=[{emprestimo_id:"a",socio_id:socio,taxa_socio:20,capital_socio:33.33},{emprestimo_id:"b",socio_id:socio,taxa_socio:20,capital_socio:66.67}];
+    const l=simularAcordo({montante:100,taxa:20,quantidade:3,primeiro:"2027-01-01"});
+    for(const p of l){const ds=divisaoParcelaAcordo(100,{saldo_inicial:p.saldoInicial,amortizacao:p.amortizacao,juros:p.juros,valor_pago:p.total},os);expect(Math.round(ds.reduce((s,o)=>s+o.repasse,0)*100)).toBe(Math.round(p.total*100));}
+  });
+  it("exige taxa explícita dentro da taxa do acordo, inclusive permite zero", () => {
+    const d={origens:os,montante:7200,taxa:20,quantidade:6,primeiro:"2027-01-01",motivo:"Acordo fictício",chave:"33333333-3333-4333-8333-333333333333",conferido:true};
+    expect(criarAcordoAgrupadoSchema.safeParse(d).success).toBe(true);
+    for(const t of [0,10,20])expect(criarAcordoAgrupadoSchema.safeParse({...d,origens:[{...os[0]!,taxaSocio:t},os[1]]}).success).toBe(true);
+    for(const t of [undefined,-1,21])expect(criarAcordoAgrupadoSchema.safeParse({...d,origens:[{...os[0]!,taxaSocio:t},os[1]]}).success).toBe(false);
   });
 });

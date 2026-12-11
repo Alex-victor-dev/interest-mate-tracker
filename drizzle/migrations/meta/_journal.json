@@ -218,6 +218,13 @@
       "when": 1796957126746,
       "tag": "0030_acordos_multiplos_contratos",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796958059502,
+      "tag": "0031_acordo_taxa_socio_negociada",
+      "breakpoints": true
     }
   ]
 }

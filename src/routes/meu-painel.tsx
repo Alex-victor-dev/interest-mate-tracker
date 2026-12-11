@@ -13,6 +13,7 @@ import { useProtegido } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { brl, dataBR } from "@/lib/finance";
 import { lembreteSocio } from "@/lib/lembretes";
+import { acordosDoSocio } from "@/lib/acordos.functions";
 import { painelSocio, type LinhaSocio } from "@/lib/socio.functions";
 
 export const Route = createFileRoute("/meu-painel")({
@@ -32,6 +33,9 @@ export const Route = createFileRoute("/meu-painel")({
 function MeuPainel() {
   const { session, carregando } = useProtegido();
   const buscar = useServerFn(painelSocio);
+  const buscarAcordos = useServerFn(acordosDoSocio);
+  const [paginaAcordos,setPaginaAcordos] = useState(1);
+  const acordos = useQuery({queryKey:["acordos-socio",paginaAcordos],queryFn:()=>buscarAcordos({data:{pagina:paginaAcordos}}),enabled:!!session});
   const [editando, setEditando] = useState<LinhaSocio | null>(null);
   const q = useQuery({ queryKey: ["painel-socio"], queryFn: () => buscar(), enabled: !!session, refetchInterval: 60000 });
   if (carregando || !session || q.isLoading) return <Carregando />;
@@ -78,6 +82,14 @@ function MeuPainel() {
             {d.linhas.length === 0 && (
               <p className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">Nenhum empréstimo com o seu capital ainda.</p>
             )}
+            <section className="space-y-3"><h2 className="text-sm font-semibold">Seu capital nos acordos</h2>
+              <p className="text-xs text-muted-foreground">Capital e juros calculados sobre recebimentos confirmados pelo responsável. Não significa transferência feita para você.</p>
+              {acordos.error && <p role="alert" className="text-xs text-destructive">Não foi possível carregar seus acordos. <button onClick={()=>void acordos.refetch()}>Tentar novamente</button></p>}
+              {acordos.isLoading && <p className="text-xs">Carregando acordos…</p>}
+              {acordos.data?.linhas.length===0 && <p className="text-xs text-muted-foreground">Nenhum acordo com seu capital.</p>}
+              {acordos.data?.linhas.map(a=><article key={a.contrato} className="rounded-xl border border-border bg-card p-4 text-xs space-y-2"><h3 className="font-semibold">Contrato #{a.contrato.slice(0,6)} · {a.quantidade} parcelas · {a.status==="quitado"?"Quitado":"Em andamento"}</h3><p>Seu capital no acordo: {brl(a.capital)} · sua taxa: {a.taxa}% ao mês.</p><p>Capital devolvido: {brl(a.parcelas.reduce((s,p)=>s+p.capitalRecebido,0))} · capital restante: {brl(a.capital-a.parcelas.reduce((s,p)=>s+p.capitalRecebido,0))} · juros disponíveis: {brl(a.parcelas.reduce((s,p)=>s+p.jurosRecebidos,0))}.</p><details><summary className="cursor-pointer font-semibold">Sua parte por parcela</summary><div className="mt-2 space-y-2">{a.parcelas.map(p=><p key={p.numero}>Parcela {p.numero} · {dataBR(p.vencimento)}: previsto capital {brl(p.capitalPrevisto)} + juros {brl(p.jurosPrevistos)}. Confirmado: capital {brl(p.capitalRecebido)} + juros {brl(p.jurosRecebidos)}.</p>)}</div></details></article>)}
+              {(acordos.data?.total ?? 0)>8 && <div className="flex justify-between"><button disabled={paginaAcordos===1} onClick={()=>setPaginaAcordos(p=>p-1)}>Acordos anteriores</button><span>Página {paginaAcordos}</span><button disabled={paginaAcordos*8>=(acordos.data?.total ?? 0)} onClick={()=>setPaginaAcordos(p=>p+1)}>Mais acordos</button></div>}
+            </section>
             {[...d.linhas].sort((a, b) => Number(b.atrasado) - Number(a.atrasado)).map((l) => {
               const aviso = lembreteSocio({ cliente: l.cliente, responsavel: l.responsavel_nome, telefoneResponsavel: l.responsavel_telefone, ativo: l.status === "ativo" && l.atrasado, diasAtraso: l.dias_atraso });
               return (
@@ -89,7 +101,7 @@ function MeuPainel() {
                     <p className="mt-1 text-[11px] text-muted-foreground">Responsável: {l.responsavel_nome}</p>
                   </div>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${l.status === "quitado" ? "bg-muted text-muted-foreground" : l.atrasado ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>
-                    {l.status === "quitado" ? "Quitado" : l.atrasado ? `Atrasado ${l.dias_atraso}d` : "Em dia"}
+                    {l.status === "renegociado" ? "Renegociado" : l.status === "quitado" ? "Quitado" : l.atrasado ? `Atrasado ${l.dias_atraso}d` : "Em dia"}
                   </span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
@@ -100,7 +112,7 @@ function MeuPainel() {
                 <div className="mt-3 space-y-2 border-t border-border pt-3">
                   <p className="text-xs text-muted-foreground">Capital de: {l.origem_socio_nome ?? "Você"}</p>
                   {l.origem_socio_id && <p className="text-xs">Seu sócio: {brl(l.juros_origem_mes)}/mês ({l.origem_taxa}%) · Você: {brl(l.juros_seus_mes)}/mês</p>}
-                  {!l.repassado && <Button variant="outline" size="sm" onClick={() => setEditando(l)}><Pencil /> {l.origem_socio_id ? "Editar divisão" : "Vincular meu sócio"}</Button>}
+                  {!l.repassado && l.status !== "renegociado" && <Button variant="outline" size="sm" onClick={() => setEditando(l)}><Pencil /> {l.origem_socio_id ? "Editar divisão" : "Vincular meu sócio"}</Button>}
                 </div>
                 {aviso && (
                   <div className="mt-4 border-t border-border pt-3">

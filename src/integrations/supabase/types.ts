@@ -68,24 +68,33 @@ export type Database = {
       acordo_origens: {
         Row: {
           acordo_id: string
+          capital_socio: number | null
           emprestimo_id: string
           juros_abertos: number
           principal: number
+          socio_id: string | null
+          taxa_socio: number | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
           acordo_id: string
+          capital_socio?: number | null
           emprestimo_id: string
           juros_abertos: number
           principal: number
+          socio_id?: string | null
+          taxa_socio?: number | null
           user_id: string
         }
         Update: {
           acordo_id?: string
+          capital_socio?: number | null
           emprestimo_id?: string
           juros_abertos?: number
           principal?: number
+          socio_id?: string | null
+          taxa_socio?: number | null
           user_id?: string
         }
         Relationships: [
@@ -101,6 +110,13 @@ export type Database = {
             columns: ["emprestimo_id"]
             isOneToOne: true
             referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acordo_origens_socio_id_fkey"
+            columns: ["socio_id"]
+            isOneToOne: false
+            referencedRelation: "socios"
             referencedColumns: ["id"]
           },
         ]

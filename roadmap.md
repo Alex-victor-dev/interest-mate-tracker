@@ -9,3 +9,6 @@
 
 - [x] Unir contratos do mesmo cliente em um acordo com validação individual e histórico por origem
 - [x] Seleção múltipla e recálculo verificados no painel e celular, sem confirmar acordos reais
+
+- [x] Acordos com sócio: taxa negociável, capital proporcional, detalhamento e leitura protegida
+- [x] Verificar simulação no painel e cálculos/segurança em ambiente fictício isolado

@@ -8,7 +8,8 @@ import { Modal } from "@/components/Modal";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos } from "@/hooks/useDados";
 import { criarAcordo, listarAcordos, receberParcelaAcordo } from "@/lib/acordos.functions";
-import { criarAcordoAgrupadoSchema, somarOrigens, resumoParcela, simularAcordo, simulacaoSchema } from "@/lib/acordos";
+import { criarAcordoAgrupadoSchema, somarOrigens, capitaisDoAcordo, divisaoParcelaAcordo, resumoParcela, simularAcordo, simulacaoSchema } from "@/lib/acordos";
+import { listarSocios } from "@/lib/db";
 import { saldoDevedor } from "@/lib/baseJuros";
 import { brl, dataBR, hojeISO, mesRef, somaMeses, valorComAtraso, vencimentoDoMes, type Cobranca, type Emprestimo } from "@/lib/finance";
 
@@ -38,6 +39,7 @@ function AcordosPage() {
   const [recebendo, setRecebendo] = useState<Parcela | null>(null);
   const ativo = !!session;
   const emps = useEmprestimos(ativo), clientes = useClientes(ativo), cobs = useCobrancas(ativo), amort = useAmortizacoes(ativo);
+  const socios = useQuery({ queryKey: ["socios"], queryFn: listarSocios, enabled: ativo });
   const ler = useServerFn(listarAcordos);
   const dados = useQuery({ queryKey: ["acordos", pagina], queryFn: () => ler({ data: { pagina } }), enabled: ativo });
   if (carregando || !session || emps.isLoading || clientes.isLoading || cobs.isLoading || amort.isLoading || dados.isLoading) return <Carregando />;
@@ -65,7 +67,7 @@ function AcordosPage() {
           <span>Contrato #{x.id.slice(0,6)} · {dataBR(x.data_emprestimo)} · principal restante {brl(saldoDevedor(x, amort.data ?? []))}</span>
         </label>)}
       </fieldset>}
-      {e && <Simulacao key={escolhidos.map(x=>x.id).sort().join(",")} e={e} emprestimos={escolhidos} origens={origens} principal={totais.principal} juros={totais.juros} cobs={(cobs.data ?? []).filter(c => selecionados.includes(c.emprestimo_id))} onSalvo={() => setSelecionados([])} />}
+      {e && <Simulacao key={escolhidos.map(x=>x.id).sort().join(",")} e={e} emprestimos={escolhidos} origens={origens} principal={totais.principal} juros={totais.juros} socios={socios.data ?? []} cobs={(cobs.data ?? []).filter(c => selecionados.includes(c.emprestimo_id))} onSalvo={() => setSelecionados([])} />}
     </section>
     <section className="space-y-3">
       <h2 className="text-sm font-bold">Acordos registrados</h2>
@@ -99,6 +101,7 @@ function AcordosPage() {
                 <div className="flex justify-between gap-2"><b>Parcela {p.numero} · {dataBR(p.vencimento)}</b><span className={r.quitada ? "text-success" : p.vencimento < hojeISO() ? "text-destructive" : "text-muted-foreground"}>{r.quitada ? "Paga" : p.vencimento < hojeISO() ? "Em atraso" : "Em aberto"}</span></div>
                 <p>Principal {brl(Number(p.amortizacao))} + juros {brl(Number(p.juros))} = <b>{brl(r.total)}</b></p>
                 <p>Recebido: {brl(Number(p.valor_pago))} · falta: <b>{brl(r.restante)}</b></p>
+                {divisaoParcelaAcordo(Number(a.montante),p,vinculos).map(o=><p key={o.emprestimo_id} className="rounded-lg bg-muted p-2">{socios.data?.find(s=>s.id===o.socio_id)?.nome ?? "Sócio"} · {o.taxa_socio}% ao mês: previsto capital {brl(o.capitalPrevisto)} + juros {brl(o.jurosPrevistos)}. Disponível para repasse manual: {brl(o.repasse)} (capital {brl(o.capitalRecebido)} + juros {brl(o.jurosRecebidos)}). Capital restante: {brl(o.saldoRestante)}.</p>)}
                 {(dados.data?.recebimentos ?? []).filter(x => x.parcela_id === p.id).map(x => <p key={x.id} className="text-muted-foreground">{dataBR(x.data_pagamento)} · recebido {brl(Number(x.valor))}</p>)}
                 {!r.quitada && <button disabled={proxima?.id !== p.id} className="mt-1 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={() => setRecebendo(p)}>{proxima?.id === p.id ? "Registrar recebimento" : "Conclua a parcela anterior"}</button>}
               </div>;
@@ -111,9 +114,10 @@ function AcordosPage() {
   </AppShell>;
 }
 
-function Simulacao({e, emprestimos, origens, principal, juros, cobs, onSalvo}: {e: Emprestimo; emprestimos: Emprestimo[]; origens: {emprestimo: string; principalEsperado: number; jurosEsperados: number}[]; principal: number; juros: number; cobs: Cobranca[]; onSalvo: () => void}) {
+function Simulacao({e, emprestimos, origens, principal, juros, cobs, socios, onSalvo}: {e: Emprestimo; emprestimos: Emprestimo[]; origens: {emprestimo: string; principalEsperado: number; jurosEsperados: number}[]; principal: number; juros: number; cobs: Cobranca[]; socios: {id:string;nome:string}[]; onSalvo: () => void}) {
   const abertos = cobs.filter(c => !c.data_pagamento && c.status !== "pago");
-  const temSocio = emprestimos.some(x => !!x.socio_id);
+  const parceiros = emprestimos.filter(x => !!x.socio_id);
+  const [taxasSocio, setTaxasSocio] = useState<Record<string,string>>({});
   const [montante, setMontante] = useState(String(principal).replace(".",","));
   const [taxa, setTaxa] = useState(String(e.taxa_juros_mensal).replace(".",","));
   const [quantidade, setQuantidade] = useState(6);
@@ -128,6 +132,13 @@ function Simulacao({e, emprestimos, origens, principal, juros, cobs, onSalvo}: {
   const linhas = valido.success ? simularAcordo(input) : [];
   const totalJuros = Math.round(linhas.reduce((s,p)=>s+p.juros,0)*100)/100;
   const atualizar = () => { setConferido(false); setChave(null); };
+  const negociadas = origens.map(o => {
+    const emp = emprestimos.find(x => x.id === o.emprestimo);
+    return emp?.socio_id ? {...o, socioEsperado:emp.socio_id, taxaSocio:numero(taxasSocio[o.emprestimo] ?? "")} : o;
+  });
+  const taxaInvalida = parceiros.some(x => !taxasSocio[x.id]?.trim() || !Number.isFinite(numero(taxasSocio[x.id] ?? "")) || numero(taxasSocio[x.id] ?? "")<0 || numero(taxasSocio[x.id] ?? "")>input.taxa);
+  const capitais = capitaisDoAcordo(Number.isFinite(input.montante) ? Math.max(0,input.montante) : 0, negociadas).map(o => ({emprestimo_id:o.emprestimo,socio_id:o.socioEsperado ?? null,taxa_socio:o.taxaSocio ?? null,capital_socio:o.socioEsperado ? o.capital : null}));
+  const nomeSocio = (id:string|null) => socios.find(s=>s.id===id)?.nome ?? "Sócio";
   const fora = input.montante > Math.round((principal+juros)*100)/100;
   return <div className="space-y-3">
     <div className="rounded-lg bg-muted p-3 text-xs space-y-1">
@@ -136,7 +147,13 @@ function Simulacao({e, emprestimos, origens, principal, juros, cobs, onSalvo}: {
       <p>Principal restante: <b>{brl(principal)}</b></p><p>Cobranças em aberto, descontando recebidos: <b>{brl(juros)}</b> ({abertos.length})</p>
       <p>Referência para negociação: <b>{brl(principal+juros)}</b>. Nenhum juros atrasado é incorporado automaticamente.</p>
     </div>
-    {temSocio && <p role="alert" className="text-xs text-destructive">Um dos contratos tem capital de sócio. A confirmação fica bloqueada até definir sua participação no acordo.</p>}
+    {parceiros.length>0 && <fieldset className="rounded-lg border border-border p-3 space-y-3"><legend className="px-1 text-xs font-semibold">Juros dos sócios no novo acordo</legend>
+      <p className="text-xs text-muted-foreground">Você define a nova taxa sobre o capital restante de cada sócio. Não é porcentagem dos juros da cliente e não altera o contrato original.</p>
+      {parceiros.map(x=><label key={x.id} className="block text-xs font-medium">Taxa mensal de {nomeSocio(x.socio_id ?? null)} — contrato #{x.id.slice(0,6)} (%)<input className={`${campo} mt-1`} inputMode="decimal" value={taxasSocio[x.id] ?? ""} onChange={ev=>{setTaxasSocio(prev=>({...prev,[x.id]:ev.target.value}));atualizar();}}/></label>)}
+      <p className="text-xs text-muted-foreground">Informe de 0% até a taxa do acordo. Juros só ficam disponíveis após receber todos os juros da parcela. O repasse é manual.</p>
+      {taxaInvalida && <p role="alert" className="text-xs text-destructive">Preencha e confira a taxa de cada sócio.</p>}
+      {capitais.filter(o=>o.socio_id).map(o=><p key={o.emprestimo_id} className="text-xs">{nomeSocio(o.socio_id)}: capital no acordo <b>{brl(o.capital_socio ?? 0)}</b>. Desconto no principal é dividido proporcionalmente; juros anteriores incluídos não viram capital do sócio.</p>)}
+    </fieldset>}
     <div className="grid grid-cols-2 gap-3">
       <label className="block text-xs font-medium">Montante negociado (R$)<input className={`${campo} mt-1`} inputMode="decimal" value={montante} onChange={ev=>{setMontante(ev.target.value);atualizar();}}/></label>
       <label className="block text-xs font-medium">Juros mensais (%)<input className={`${campo} mt-1`} inputMode="decimal" value={taxa} onChange={ev=>{setTaxa(ev.target.value);atualizar();}}/></label>
@@ -149,12 +166,16 @@ function Simulacao({e, emprestimos, origens, principal, juros, cobs, onSalvo}: {
       <div className="grid grid-cols-2 gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs"><p>Primeira parcela<br/><b>{brl(linhas[0]?.total ?? 0)}</b></p><p>Última parcela<br/><b>{brl(linhas.at(-1)?.total ?? 0)}</b></p><p>Juros do novo acordo<br/><b>{brl(totalJuros)}</b></p><p>Total previsto<br/><b>{brl(input.montante+totalJuros)}</b></p></div>
       <div className="overflow-x-auto"><table className="w-full text-xs"><caption className="pb-2 text-left font-semibold">Simulação mensal — pagamentos integrais nas datas previstas</caption><thead><tr className="border-b border-border text-left"><th className="py-2">Parcela</th><th>Principal</th><th>Juros</th><th>Total</th><th>Saldo após</th></tr></thead><tbody>{linhas.map(p=><tr key={p.numero} className="border-b border-border"><td className="py-2 pr-2 whitespace-nowrap">{p.numero} · {dataBR(p.vencimento)}</td><td className="pr-2 whitespace-nowrap">{brl(p.amortizacao)}</td><td className="pr-2 whitespace-nowrap">{brl(p.juros)}</td><td className="pr-2 whitespace-nowrap font-semibold">{brl(p.total)}</td><td className="whitespace-nowrap">{brl(p.saldoFinal)}</td></tr>)}</tbody></table></div>
     </>}
+    {parceiros.length>0 && !taxaInvalida && linhas.length>0 && <details open><summary className="cursor-pointer text-xs font-semibold">Capital e juros dos sócios por parcela</summary><div className="mt-2 space-y-2">{linhas.map(p=>{
+      const partes = divisaoParcelaAcordo(input.montante,{saldo_inicial:p.saldoInicial,amortizacao:p.amortizacao,juros:p.juros,valor_pago:p.total},capitais);
+      return <div key={p.numero} className="rounded-lg bg-muted p-3 text-xs space-y-1"><b>Parcela {p.numero} · cliente paga {brl(p.total)}</b>{partes.map(o=><p key={o.emprestimo_id}>{nomeSocio(o.socio_id)}: capital {brl(o.capitalPrevisto)} + juros {brl(o.jurosPrevistos)} = {brl(o.repasse)} · saldo após {brl(o.saldoRestante)}</p>)}<p>Sua parte: {brl(p.total-partes.reduce((s,o)=>s+o.repasse,0))} (inclui devolução do seu capital).</p></div>;
+    })}</div></details>}
     <label className="block text-xs font-medium">Condições e motivo da renegociação<textarea className={`${campo} mt-1`} value={motivo} onChange={ev=>{setMotivo(ev.target.value);atualizar();}} placeholder="Descreva o valor negociado e o que foi incluído ou dispensado."/></label>
     <p className="text-xs text-muted-foreground">A confirmação substitui as cobranças abertas de todos os contratos selecionados e para a cobrança mensal antiga. Os contratos e os recebimentos anteriores permanecem no histórico. Não há novo dinheiro emprestado.</p>
-    <label className="flex gap-2 text-xs"><input type="checkbox" checked={conferido} onChange={ev=>setConferido(ev.target.checked)}/><span>Conferi o montante, a taxa, as parcelas e autorizei substituir as cobranças abertas.</span></label>
-    <button className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40" disabled={!conferido || !valido.success || fora || motivo.trim().length<3 || temSocio || primeiro<hojeISO() || salvar.isPending} onClick={()=>{
+    <label className="flex gap-2 text-xs"><input type="checkbox" checked={conferido} onChange={ev=>setConferido(ev.target.checked)}/><span>Conferi o montante, as taxas, o capital dos sócios, as parcelas e autorizei substituir as cobranças abertas.</span></label>
+    <button className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40" disabled={!conferido || !valido.success || fora || motivo.trim().length<3 || taxaInvalida || primeiro<hojeISO() || salvar.isPending} onClick={()=>{
       const id = chave ?? crypto.randomUUID(); setChave(id);
-      const d = criarAcordoAgrupadoSchema.safeParse({...input,origens,motivo,chave:id,conferido:true});
+      const d = criarAcordoAgrupadoSchema.safeParse({...input,origens:negociadas,motivo,chave:id,conferido:true});
       if (!d.success) {toast.error("Confira os dados da simulação.");return;} salvar.mutate({data:d.data});
     }}>{salvar.isPending ? "Confirmando…" : "Confirmar acordo e substituir cobranças"}</button>
   </div>;

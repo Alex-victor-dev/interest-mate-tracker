@@ -43,6 +43,8 @@ describe.skipIf(!existsSync("/usr/bin/initdb"))("acordo agrupado — PostgreSQL 
     `);
     pg(readFileSync("drizzle/migrations/0026_acordos_parcelados_sac.sql","utf8"));
     pg(readFileSync("drizzle/migrations/0030_acordos_multiplos_contratos.sql","utf8"));
+    pg("CREATE TABLE public.socios(id uuid PRIMARY KEY,user_id uuid); ALTER TABLE emprestimos ADD COLUMN taxa_socio numeric;");
+    pg(readFileSync("drizzle/migrations/0031_acordo_taxa_socio_negociada.sql","utf8"));
   }, 30000);
   afterAll(() => {
     if (dir && existsSync(join(dir,"data","postmaster.pid"))) execFileSync("runuser", ["-u","nobody","--",realpathSync("/usr/bin/pg_ctl"),"-D",join(dir,"data"),"-m","immediate","-w","stop"], {stdio:"pipe"});
@@ -79,6 +81,54 @@ describe.skipIf(!existsSync("/usr/bin/initdb"))("acordo agrupado — PostgreSQL 
   it("recusa valores desatualizados em qualquer origem", () => reject(`UPDATE cobrancas_juros SET valor_pago=240 WHERE emprestimo_id='${loan1}';`));
   it("recusa montante acima da soma restante", () => reject("",origins,7821));
   it("recusa comprovante pendente", () => reject(`INSERT INTO comprovantes_pagamento VALUES('${loan2}','aguardando');`));
-  it("recusa capital de sócio", () => reject(`INSERT INTO socio_capital_origem VALUES('${loan2}');`));
+  it("recusa capital com intermediário", () => reject(`INSERT INTO socio_capital_origem VALUES('${loan2}');`));
   it("recusa acesso anônimo", () => reject("SELECT set_config('request.jwt.claim.sub','',true);"));
+  const partner="66666666-6666-4666-8666-666666666666";
+  const partnerFixture=`INSERT INTO socios VALUES('${partner}','${owner}'); UPDATE emprestimos SET socio_id='${partner}',taxa_socio=12.5 WHERE id='${loan2}';`;
+  const withPartner=(rate:number|null=5,id=partner)=>JSON.stringify([{emprestimo:loan1,principalEsperado:5000,jurosEsperados:620},{emprestimo:loan2,principalEsperado:2200,jurosEsperados:0,socioEsperado:id,taxaSocio:rate}]);
+  it("aceita taxa negociada do sócio, preserva taxa original e guarda capital exato",()=>{
+    expect(pg(fixture+partnerFixture+`DO $$ DECLARE a uuid; BEGIN a:=${call(withPartner())};
+    IF (SELECT taxa_socio FROM emprestimos WHERE id='${loan2}')<>12.5 THEN RAISE EXCEPTION 'Alterou contrato'; END IF;
+    IF NOT EXISTS(SELECT 1 FROM acordo_origens WHERE acordo_id=a AND socio_id='${partner}' AND taxa_socio=5 AND capital_socio=2200) THEN RAISE EXCEPTION 'Divisão incorreta'; END IF;
+    END $$; ROLLBACK;`)).toContain("ROLLBACK");
+  });
+  it("distribui desconto no principal em centavos",()=>{
+    expect(pg(fixture+partnerFixture+`DO $$ DECLARE a uuid; BEGIN a:=${call(withPartner(10),7000)};
+    IF (SELECT capital_socio FROM acordo_origens WHERE acordo_id=a AND socio_id='${partner}')<>2138.89 THEN RAISE EXCEPTION 'Capital incorreto'; END IF;
+    END $$; ROLLBACK;`)).toContain("ROLLBACK");
+  });
+  it("não converte juros antigos em capital do sócio",()=>{
+    expect(pg(fixture+partnerFixture+`DO $$ DECLARE a uuid; BEGIN a:=${call(withPartner(),7800)};
+    IF (SELECT capital_socio FROM acordo_origens WHERE acordo_id=a AND socio_id='${partner}')<>2200 THEN RAISE EXCEPTION 'Capitalizou juros'; END IF;
+    END $$; ROLLBACK;`)).toContain("ROLLBACK");
+  });
+  it("recusa taxa ausente",()=>reject(partnerFixture,withPartner(null)));
+  it("recusa taxa acima da taxa da cliente",()=>reject(partnerFixture,withPartner(21)));
+  it("recusa sócio trocado",()=>reject(partnerFixture,withPartner(5,owner)));
+  it("recusa sócio de outro credor",()=>reject(partnerFixture+`UPDATE socios SET user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';`,withPartner()));
+
+  it("sócio recebe capital progressivamente apenas após juros completos, com quitação sem duplicar",()=>{
+    expect(pg(fixture+partnerFixture+`DO $$ DECLARE a uuid; p record; BEGIN a:=${call(withPartner())};
+    SELECT * INTO p FROM acordo_parcelas WHERE acordo_id=a AND numero=1;
+    PERFORM receber_parcela_acordo(p.id,230,current_date,'77777777-7777-4777-8777-777777777777');
+    IF (SELECT valor_pago FROM acordo_parcelas WHERE id=p.id)<>230 THEN RAISE EXCEPTION 'Parcial incorreto'; END IF;
+    PERFORM receber_parcela_acordo(p.id,230,current_date,'77777777-7777-4777-8777-777777777777');
+    IF (SELECT valor_pago FROM acordo_parcelas WHERE id=p.id)<>230 THEN RAISE EXCEPTION 'Duplicou parcial'; END IF;
+    FOR p IN SELECT * FROM acordo_parcelas WHERE acordo_id=a ORDER BY numero LOOP
+      PERFORM receber_parcela_acordo(p.id,p.amortizacao+p.juros-p.valor_pago,current_date,gen_random_uuid());
+    END LOOP;
+    IF (SELECT status FROM acordos WHERE id=a)<>'quitado' OR (SELECT sum(valor_pago) FROM acordo_parcelas WHERE acordo_id=a)<>12240 THEN RAISE EXCEPTION 'Quitação incorreta'; END IF;
+    IF (SELECT count(*) FROM acordo_origens WHERE acordo_id=a AND socio_id='${partner}')<>1 THEN RAISE EXCEPTION 'Duplicou capital'; END IF;
+    END $$; ROLLBACK;`)).toContain("ROLLBACK");
+  });
+  it("outro usuário não lê termos do acordo diretamente e não pode alterar snapshots",()=>{
+    expect(pg(fixture+partnerFixture+`SELECT ${call(withPartner())};
+      SELECT set_config('request.jwt.claim.sub','${partner}',true);
+      SET LOCAL ROLE authenticated;
+      DO $$ BEGIN IF EXISTS(SELECT 1 FROM acordo_origens) THEN RAISE EXCEPTION 'Vazou dados'; END IF;
+        BEGIN UPDATE acordo_origens SET taxa_socio=100; RAISE EXCEPTION 'ACEITOU';
+        EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      END $$; RESET ROLE; ROLLBACK;`)).toContain("ROLLBACK");
+  });
+
 });

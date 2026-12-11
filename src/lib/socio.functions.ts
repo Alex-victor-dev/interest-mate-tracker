@@ -43,7 +43,7 @@ export type LinhaSocio = {
   juros_socio_mes: number;
   data_emprestimo: string;
   dia_vencimento: number;
-  status: "ativo" | "quitado";
+  status: "ativo" | "quitado" | "renegociado";
   atrasado: boolean;
   dias_atraso: number;
   recebido_socio: number;
@@ -68,7 +68,7 @@ export const painelSocio = createServerFn({ method: "GET" })
     if (!socios || !primeiroSocio) return { socio: false as const, nome: "", linhas: [] as LinhaSocio[], vinculos: [] as { id: string; credor_user_id: string; responsavel: string }[] };
     const { data: emps } = await db
       .from("emprestimos")
-      .select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status, base_juros, tipo_participacao_socio")
+      .select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status, renegociado_em, base_juros, tipo_participacao_socio")
       .in("socio_id", socios.map((s) => s.id))
       .order("data_emprestimo", { ascending: false });
     // Capital repassado: o credor vinculou este sócio como origem de um empréstimo que ele recebe de outro responsável.
@@ -78,7 +78,7 @@ export const painelSocio = createServerFn({ method: "GET" })
     const diretos = emps ?? [];
     const faltantes = [...viaRepasse.keys()].filter((id) => !diretos.some((e) => e.id === id));
     const { data: empsRepasse } = faltantes.length
-      ? await db.from("emprestimos").select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status, base_juros, tipo_participacao_socio").in("id", faltantes)
+      ? await db.from("emprestimos").select("id, cliente_id, socio_id, valor_principal, taxa_juros_mensal, taxa_socio, data_emprestimo, dia_vencimento, status, renegociado_em, base_juros, tipo_participacao_socio").in("id", faltantes)
       : { data: [] };
     const lista = [...diretos, ...(empsRepasse ?? []).map((e) => {
       const r = viaRepasse.get(e.id)!;
@@ -87,7 +87,7 @@ export const painelSocio = createServerFn({ method: "GET" })
     const ids = lista.map((e) => e.id);
     const [{ data: clientes }, { data: cobs }, { data: amortRaw }, { data: responsaveis, error: erroContatos }, { data: origens, error: erroOrigens }, { data: meusSocios }] = await Promise.all([
       db.from("clientes").select("id, nome").in("id", lista.map((e) => e.cliente_id).concat("00000000-0000-0000-0000-000000000000")),
-      db.from("cobrancas_juros").select("emprestimo_id, mes_referencia, valor_previsto, data_vencimento, data_pagamento, valor_pago").in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
+      db.from("cobrancas_juros").select("emprestimo_id, mes_referencia, valor_previsto, data_vencimento, data_pagamento, valor_pago").is("substituida_acordo_id",null).in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
       db.from("pagamento_partes").select("emprestimo_id, valor, mes_referencia").eq("tipo", "principal").in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
       db.from("credor_perfil").select("user_id, nome, telefone").in("user_id", [...new Set(socios.map((s) => s.user_id))]),
       db.from("socio_capital_origem").select("emprestimo_id, socio_id, taxa_socio").eq("user_id", context.userId).in("emprestimo_id", ids.concat("00000000-0000-0000-0000-000000000000")),
@@ -122,11 +122,11 @@ export const painelSocio = createServerFn({ method: "GET" })
         valor,
         taxa_total: taxaTotal,
         taxa_socio: taxaSocio,
-        juros_socio_mes: jurosSocio,
+        juros_socio_mes: e.renegociado_em ? 0 : jurosSocio,
         data_emprestimo: e.data_emprestimo,
         dia_vencimento: e.dia_vencimento,
-        status: e.status as "ativo" | "quitado",
-        atrasado: e.status === "ativo" && abertas.length > 0,
+        status: e.renegociado_em ? "renegociado" : e.status as "ativo" | "quitado",
+        atrasado: !e.renegociado_em && e.status === "ativo" && abertas.length > 0,
         dias_atraso: e.status === "ativo" ? dias : 0,
         recebido_socio: Math.round(recebidoSocio * 100) / 100,
         responsavel_nome: responsavel?.nome ?? "Responsável",

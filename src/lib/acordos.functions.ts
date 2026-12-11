@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { criarAcordoAgrupadoSchema } from "./acordos";
+import { criarAcordoAgrupadoSchema, divisaoParcelaAcordo } from "./acordos";
 
 export const listarAcordos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -43,4 +43,34 @@ export const receberParcelaAcordo = createServerFn({ method: "POST" })
     const { data: id, error } = await context.supabase.rpc("receber_parcela_acordo", { _parcela: data.parcela, _valor: data.valor, _data: data.data, _chave: data.chave });
     if (error) throw new Error(error.message);
     return { id };
+  });
+
+/** Only the linked investor's own capital and interest are returned, never other shares. */
+export const acordosDoSocio = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ pagina: z.number().int().min(1).max(10000) }).parse(v))
+  .handler(async ({ context, data }) => {
+    const links = await context.supabase.from("socios").select("id").eq("socio_user_id",context.userId);
+    if (links.error) throw new Error("Não foi possível carregar seus vínculos.");
+    if (!links.data?.length) return { linhas: [], total: 0 };
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const os = await db.from("acordo_origens").select("*",{count:"exact"}).in("socio_id",links.data.map(s=>s.id)).order("acordo_id").order("emprestimo_id").range((data.pagina-1)*8,data.pagina*8-1);
+    if (os.error) throw new Error("Não foi possível carregar seus acordos.");
+    const ids = [...new Set((os.data ?? []).map(o=>o.acordo_id))];
+    if (!ids.length) return { linhas: [], total: os.count ?? 0 };
+    const [as, ps, todas] = await Promise.all([
+      db.from("acordos").select("id,montante,quantidade,status").in("id",ids).limit(8),
+      db.from("acordo_parcelas").select("*").in("acordo_id",ids).order("numero").limit(960),
+      db.from("acordo_origens").select("*").in("acordo_id",ids).limit(160),
+    ]);
+    if (as.error || ps.error || todas.error) throw new Error("Não foi possível carregar as parcelas.");
+    return { total: os.count ?? 0, linhas: (os.data ?? []).map(o=>{
+      const a = as.data?.find(a=>a.id===o.acordo_id);
+      return { contrato:o.emprestimo_id, quantidade:a?.quantidade ?? 0, status:a?.status ?? "ativo", taxa:o.taxa_socio ?? 0, capital:o.capital_socio ?? 0,
+        parcelas:(ps.data ?? []).filter(p=>p.acordo_id===o.acordo_id).map(p=>{
+          const s = divisaoParcelaAcordo(Number(a?.montante ?? 1),p,(todas.data ?? []).filter(x=>x.acordo_id===o.acordo_id)).find(x=>x.emprestimo_id===o.emprestimo_id);
+          return { numero:p.numero,vencimento:p.vencimento,capitalPrevisto:s?.capitalPrevisto ?? 0,jurosPrevistos:s?.jurosPrevistos ?? 0,capitalRecebido:s?.capitalRecebido ?? 0,jurosRecebidos:s?.jurosRecebidos ?? 0,saldo:s?.saldoRestante ?? 0 };
+        }),
+      };
+    }) };
   });
