@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { criarAcordoSchema } from "./acordos";
+import { criarAcordoAgrupadoSchema } from "./acordos";
 
 export const listarAcordos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -11,23 +11,26 @@ export const listarAcordos = createServerFn({ method: "GET" })
     const a = await context.supabase.from("acordos").select("*", { count: "exact" }).eq("user_id", context.userId).order("created_at", { ascending: false }).order("id").range((data.pagina-1)*8, data.pagina*8-1);
     if (a.error) throw new Error("Não foi possível carregar os acordos.");
     const ids = (a.data ?? []).map(x => x.id);
+    const vinculos = await context.supabase.from("acordo_origens").select("*").eq("user_id", context.userId).in("acordo_id", ids).limit(160);
+    if (vinculos.error) throw new Error("Não foi possível carregar as origens dos acordos.");
+    const emprestimos = [...new Set([...(vinculos.data ?? []).map(x => x.emprestimo_id), ...(a.data ?? []).map(x => x.emprestimo_id)])];
     const p = await context.supabase.from("acordo_parcelas").select("*").eq("user_id", context.userId).in("acordo_id", ids).order("numero").limit(960);
     const [r, origens] = await Promise.all([
       context.supabase.from("acordo_recebimentos").select("*").eq("user_id", context.userId).in("parcela_id", (p.data ?? []).map(x => x.id)).order("created_at", { ascending: false }).limit(500),
-      context.supabase.from("cobrancas_juros").select("id,emprestimo_id,substituida_acordo_id,data_vencimento,valor_previsto,valor_pago,data_pagamento").eq("user_id", context.userId).in("emprestimo_id", (a.data ?? []).map(x => x.emprestimo_id)).order("data_vencimento", {ascending:false}).limit(500),
+      context.supabase.from("cobrancas_juros").select("id,emprestimo_id,substituida_acordo_id,data_vencimento,valor_previsto,valor_pago,data_pagamento").eq("user_id", context.userId).in("emprestimo_id", emprestimos).order("data_vencimento", {ascending:false}).limit(500),
     ]);
     if (p.error || r.error || origens.error) throw new Error("Não foi possível carregar os acordos.");
-    return { acordos: a.data ?? [], parcelas: p.data ?? [], recebimentos: r.data ?? [], origens: origens.data ?? [], total: a.count ?? 0 };
+    return { acordos: a.data ?? [], parcelas: p.data ?? [], recebimentos: r.data ?? [], origens: origens.data ?? [], vinculos: vinculos.data ?? [], total: a.count ?? 0 };
   });
 
 export const criarAcordo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => criarAcordoSchema.parse(v))
+  .inputValidator((v: unknown) => criarAcordoAgrupadoSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const { data: id, error } = await context.supabase.rpc("criar_acordo", {
-      _emprestimo: data.emprestimo, _montante: data.montante, _taxa: data.taxa,
+    const { data: id, error } = await context.supabase.rpc("criar_acordo_agrupado", {
+      _origens: data.origens, _montante: data.montante, _taxa: data.taxa,
       _quantidade: data.quantidade, _primeiro: data.primeiro, _motivo: data.motivo,
-      _chave: data.chave, _principal_esperado: data.principalEsperado, _juros_esperados: data.jurosEsperados,
+      _chave: data.chave,
     });
     if (error) throw new Error(error.message);
     return { id };

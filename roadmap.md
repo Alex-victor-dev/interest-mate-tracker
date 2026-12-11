@@ -3,6 +3,9 @@
 
 - [x] Acordos: simulação SAC, confirmação protegida, histórico, acompanhamento e recebimentos parciais
 - [x] Testes dos cálculos e das proteções compartilhadas; simulação verificada no painel e no celular
-- [ ] Exercitar confirmação e recebimento completos com dados fictícios em ambiente isolado; não executado na base real
+- [x] Confirmação, recebimentos parciais e quitação exercitados com dados fictícios em PostgreSQL isolado, sem operações na base real
 
 - [x] Montante negociado manualmente com composição e conferência antes de confirmar
+
+- [x] Unir contratos do mesmo cliente em um acordo com validação individual e histórico por origem
+- [x] Seleção múltipla e recálculo verificados no painel e celular, sem confirmar acordos reais

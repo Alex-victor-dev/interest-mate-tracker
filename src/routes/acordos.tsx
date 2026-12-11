@@ -8,7 +8,7 @@ import { Modal } from "@/components/Modal";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos } from "@/hooks/useDados";
 import { criarAcordo, listarAcordos, receberParcelaAcordo } from "@/lib/acordos.functions";
-import { criarAcordoSchema, resumoParcela, simularAcordo, simulacaoSchema } from "@/lib/acordos";
+import { criarAcordoAgrupadoSchema, somarOrigens, resumoParcela, simularAcordo, simulacaoSchema } from "@/lib/acordos";
 import { saldoDevedor } from "@/lib/baseJuros";
 import { brl, dataBR, hojeISO, mesRef, somaMeses, valorComAtraso, vencimentoDoMes, type Cobranca, type Emprestimo } from "@/lib/finance";
 
@@ -34,26 +34,38 @@ function AcordosPage() {
   const { emprestimo, pagina: pag } = Route.useSearch();
   const pagina = Math.max(1, Math.min(10000, Math.floor(pag ?? 1)));
   const navigate = Route.useNavigate();
-  const [selecionado, setSelecionado] = useState(emprestimo ?? "");
+  const [selecionados, setSelecionados] = useState<string[]>(emprestimo ? [emprestimo] : []);
   const [recebendo, setRecebendo] = useState<Parcela | null>(null);
   const ativo = !!session;
   const emps = useEmprestimos(ativo), clientes = useClientes(ativo), cobs = useCobrancas(ativo), amort = useAmortizacoes(ativo);
   const ler = useServerFn(listarAcordos);
   const dados = useQuery({ queryKey: ["acordos", pagina], queryFn: () => ler({ data: { pagina } }), enabled: ativo });
   if (carregando || !session || emps.isLoading || clientes.isLoading || cobs.isLoading || amort.isLoading || dados.isLoading) return <Carregando />;
-  const e = (emps.data ?? []).find(x => x.id === selecionado && x.status === "ativo" && !x.renegociado_em);
+  const disponiveis = (emps.data ?? []).filter(x => x.status === "ativo" && !x.renegociado_em);
+  const escolhidos = disponiveis.filter(x => selecionados.includes(x.id));
+  const e = escolhidos.find(x => x.id === selecionados[0]);
+  const origens = escolhidos.map(x => ({ emprestimo: x.id, principalEsperado: saldoDevedor(x, amort.data ?? []), jurosEsperados: Math.round((cobs.data ?? []).filter(c => c.emprestimo_id === x.id && !c.data_pagamento && c.status !== "pago").reduce((s,c) => s + Math.max(0, valorComAtraso(c, x.juros_diario, hojeISO(), x.juros_atraso_cada_dias)-Number(c.valor_pago ?? 0)),0)*100)/100 }));
+  const totais = somarOrigens(origens);
   const nome = (id: string) => clientes.data?.find(c => c.id === id)?.nome ?? "Cliente";
   return <AppShell titulo="Acordos" subtitulo="Renegociação com parcelas decrescentes">
     <section className="rounded-xl border border-border bg-card p-4 space-y-3">
       <h2 className="text-sm font-bold">Novo acordo</h2>
       <p className="text-xs text-muted-foreground">Simule sem alterar a dívida. Somente a confirmação substitui as cobranças em aberto, sem apagar o que já foi recebido.</p>
       <label className="block text-xs font-medium">Empréstimo a renegociar
-        <select className={`${campo} mt-1`} value={selecionado} onChange={ev => setSelecionado(ev.target.value)}>
+        <select className={`${campo} mt-1`} value={e?.id ?? ""} onChange={ev => setSelecionados(ev.target.value ? [ev.target.value] : [])}>
           <option value="">Selecione um empréstimo</option>
-          {(emps.data ?? []).filter(x => x.status === "ativo" && !x.renegociado_em).map(x => <option key={x.id} value={x.id}>{nome(x.cliente_id)} · {brl(x.valor_principal)} · {dataBR(x.data_emprestimo)} · #{x.id.slice(0,6)}</option>)}
+          {disponiveis.map(x => <option key={x.id} value={x.id}>{nome(x.cliente_id)} · {brl(x.valor_principal)} · {dataBR(x.data_emprestimo)} · #{x.id.slice(0,6)}</option>)}
         </select>
       </label>
-      {e && <Simulacao key={e.id} e={e} principal={saldoDevedor(e, amort.data ?? [])} cobs={(cobs.data ?? []).filter(c => c.emprestimo_id === e.id)} onSalvo={() => setSelecionado("")} />}
+      {e && <fieldset className="rounded-lg border border-border p-3 space-y-2">
+        <legend className="px-1 text-xs font-semibold">Empréstimos do mesmo cliente para juntar no acordo</legend>
+        <p className="text-xs text-muted-foreground">Marque quais contratos entram. Só os selecionados terão as cobranças abertas substituídas. Máximo de 20 contratos.</p>
+        {disponiveis.filter(x => x.cliente_id === e.cliente_id).map(x => <label key={x.id} className="flex items-start gap-2 text-xs">
+          <input type="checkbox" checked={selecionados.includes(x.id)} disabled={x.id === e.id || (!selecionados.includes(x.id) && escolhidos.length >= 20)} onChange={ev => setSelecionados(prev => ev.target.checked ? [...prev,x.id] : prev.filter(id => id !== x.id))}/>
+          <span>Contrato #{x.id.slice(0,6)} · {dataBR(x.data_emprestimo)} · principal restante {brl(saldoDevedor(x, amort.data ?? []))}</span>
+        </label>)}
+      </fieldset>}
+      {e && <Simulacao key={escolhidos.map(x=>x.id).sort().join(",")} e={e} emprestimos={escolhidos} origens={origens} principal={totais.principal} juros={totais.juros} cobs={(cobs.data ?? []).filter(c => selecionados.includes(c.emprestimo_id))} onSalvo={() => setSelecionados([])} />}
     </section>
     <section className="space-y-3">
       <h2 className="text-sm font-bold">Acordos registrados</h2>
@@ -62,6 +74,8 @@ function AcordosPage() {
       {dados.data?.acordos.length === 0 && <p className="text-xs text-muted-foreground">Nenhum acordo registrado. Uma simulação não cria cobranças.</p>}
       {(dados.data?.acordos ?? []).map(a => {
         const origem = emps.data?.find(x => x.id === a.emprestimo_id);
+        const vinculos = (dados.data?.vinculos ?? []).filter(x => x.acordo_id === a.id);
+        const origemIds = vinculos.length ? vinculos.map(x => x.emprestimo_id) : [a.emprestimo_id];
         const ps = (dados.data?.parcelas ?? []).filter(p => p.acordo_id === a.id);
         const principalPago = ps.reduce((s,p) => s + resumoParcela(p).principalPago, 0);
         const recebido = ps.reduce((s,p) => s + Number(p.valor_pago), 0);
@@ -73,8 +87,10 @@ function AcordosPage() {
             <p>Principal restante no acordo<br/><b>{brl(Number(a.montante)-principalPago)}</b></p><p>Total recebido<br/><b className="text-success">{brl(recebido)}</b></p>
           </div>
           <p className="text-xs text-muted-foreground">Origem: {brl(Number(a.principal_origem))} de principal + {brl(Number(a.juros_abertos_origem))} de cobranças abertas. {a.motivo}</p>
-          <p className="text-[11px] text-muted-foreground">Contrato original e recebimentos anteriores preservados. As cobranças substituídas não voltam a ser geradas.</p>
-          <details><summary className="cursor-pointer text-xs font-semibold">Histórico das cobranças anteriores</summary><p className="mt-2 text-[11px] text-muted-foreground">Últimas 500 cobranças de origem desta página. Recebimentos anteriores não entram como pagamento do novo acordo.</p><div className="mt-2 space-y-2">{(dados.data?.origens ?? []).filter(c => c.emprestimo_id === a.emprestimo_id).map(c => <p key={c.id} className="rounded-lg bg-muted p-2 text-xs">{dataBR(c.data_vencimento)} · previsto {brl(Number(c.valor_previsto))} · recebido {brl(Number(c.valor_pago ?? 0))} · {c.substituida_acordo_id ? "Substituída pelo acordo" : c.data_pagamento ? "Paga antes do acordo" : "Histórico"}</p>)}</div></details>
+          <p className="text-xs font-medium">{origemIds.length} contrato(s) reunido(s): {origemIds.map(id => `#${id.slice(0,6)}`).join(" · ")}</p>
+          {vinculos.map(x => <p key={x.emprestimo_id} className="text-xs text-muted-foreground">Contrato #{x.emprestimo_id.slice(0,6)}: {brl(Number(x.principal))} de principal + {brl(Number(x.juros_abertos))} em aberto.</p>)}
+          <p className="text-[11px] text-muted-foreground">Contratos originais e recebimentos anteriores preservados. As cobranças substituídas não voltam a ser geradas.</p>
+          <details><summary className="cursor-pointer text-xs font-semibold">Histórico das cobranças anteriores</summary><p className="mt-2 text-[11px] text-muted-foreground">Últimas 500 cobranças de origem desta página. Recebimentos anteriores não entram como pagamento do novo acordo.</p><div className="mt-2 space-y-2">{(dados.data?.origens ?? []).filter(c => origemIds.includes(c.emprestimo_id)).map(c => <p key={c.id} className="rounded-lg bg-muted p-2 text-xs">Contrato #{c.emprestimo_id.slice(0,6)} · {dataBR(c.data_vencimento)} · previsto {brl(Number(c.valor_previsto))} · recebido {brl(Number(c.valor_pago ?? 0))} · {c.substituida_acordo_id ? "Substituída pelo acordo" : c.data_pagamento ? "Paga antes do acordo" : "Histórico"}</p>)}</div></details>
           <details><summary className="cursor-pointer text-xs font-semibold">Ver parcelas e recebimentos</summary>
             <p className="mt-2 text-[11px] text-muted-foreground">Histórico mostra os 500 recebimentos mais recentes dos acordos desta página; os totais incluem todos.</p>
             <div className="mt-3 space-y-2">{ps.map(p => {
@@ -95,9 +111,9 @@ function AcordosPage() {
   </AppShell>;
 }
 
-function Simulacao({e, principal, cobs, onSalvo}: {e: Emprestimo; principal: number; cobs: Cobranca[]; onSalvo: () => void}) {
+function Simulacao({e, emprestimos, origens, principal, juros, cobs, onSalvo}: {e: Emprestimo; emprestimos: Emprestimo[]; origens: {emprestimo: string; principalEsperado: number; jurosEsperados: number}[]; principal: number; juros: number; cobs: Cobranca[]; onSalvo: () => void}) {
   const abertos = cobs.filter(c => !c.data_pagamento && c.status !== "pago");
-  const juros = Math.round(abertos.reduce((s,c) => s + Math.max(0, valorComAtraso(c, e.juros_diario, hojeISO(), e.juros_atraso_cada_dias)-Number(c.valor_pago ?? 0)),0)*100)/100;
+  const temSocio = emprestimos.some(x => !!x.socio_id);
   const [montante, setMontante] = useState(String(principal).replace(".",","));
   const [taxa, setTaxa] = useState(String(e.taxa_juros_mensal).replace(".",","));
   const [quantidade, setQuantidade] = useState(6);
@@ -115,10 +131,12 @@ function Simulacao({e, principal, cobs, onSalvo}: {e: Emprestimo; principal: num
   const fora = input.montante > Math.round((principal+juros)*100)/100;
   return <div className="space-y-3">
     <div className="rounded-lg bg-muted p-3 text-xs space-y-1">
+      <p>{origens.length} contrato(s) selecionado(s)</p>
+      {origens.map(o => <p key={o.emprestimo}>Contrato #{o.emprestimo.slice(0,6)}: {brl(o.principalEsperado)} principal + {brl(o.jurosEsperados)} em aberto</p>)}
       <p>Principal restante: <b>{brl(principal)}</b></p><p>Cobranças em aberto, descontando recebidos: <b>{brl(juros)}</b> ({abertos.length})</p>
       <p>Referência para negociação: <b>{brl(principal+juros)}</b>. Nenhum juros atrasado é incorporado automaticamente.</p>
     </div>
-    {e.socio_id && <p role="alert" className="text-xs text-destructive">Este capital tem sócio. A confirmação fica bloqueada até definir sua participação no acordo.</p>}
+    {temSocio && <p role="alert" className="text-xs text-destructive">Um dos contratos tem capital de sócio. A confirmação fica bloqueada até definir sua participação no acordo.</p>}
     <div className="grid grid-cols-2 gap-3">
       <label className="block text-xs font-medium">Montante negociado (R$)<input className={`${campo} mt-1`} inputMode="decimal" value={montante} onChange={ev=>{setMontante(ev.target.value);atualizar();}}/></label>
       <label className="block text-xs font-medium">Juros mensais (%)<input className={`${campo} mt-1`} inputMode="decimal" value={taxa} onChange={ev=>{setTaxa(ev.target.value);atualizar();}}/></label>
@@ -132,11 +150,11 @@ function Simulacao({e, principal, cobs, onSalvo}: {e: Emprestimo; principal: num
       <div className="overflow-x-auto"><table className="w-full text-xs"><caption className="pb-2 text-left font-semibold">Simulação mensal — pagamentos integrais nas datas previstas</caption><thead><tr className="border-b border-border text-left"><th className="py-2">Parcela</th><th>Principal</th><th>Juros</th><th>Total</th><th>Saldo após</th></tr></thead><tbody>{linhas.map(p=><tr key={p.numero} className="border-b border-border"><td className="py-2 pr-2 whitespace-nowrap">{p.numero} · {dataBR(p.vencimento)}</td><td className="pr-2 whitespace-nowrap">{brl(p.amortizacao)}</td><td className="pr-2 whitespace-nowrap">{brl(p.juros)}</td><td className="pr-2 whitespace-nowrap font-semibold">{brl(p.total)}</td><td className="whitespace-nowrap">{brl(p.saldoFinal)}</td></tr>)}</tbody></table></div>
     </>}
     <label className="block text-xs font-medium">Condições e motivo da renegociação<textarea className={`${campo} mt-1`} value={motivo} onChange={ev=>{setMotivo(ev.target.value);atualizar();}} placeholder="Descreva o valor negociado e o que foi incluído ou dispensado."/></label>
-    <p className="text-xs text-muted-foreground">A confirmação substitui as cobranças abertas deste empréstimo e para a cobrança mensal antiga. O contrato e os recebimentos anteriores permanecem no histórico. Não há novo dinheiro emprestado.</p>
+    <p className="text-xs text-muted-foreground">A confirmação substitui as cobranças abertas de todos os contratos selecionados e para a cobrança mensal antiga. Os contratos e os recebimentos anteriores permanecem no histórico. Não há novo dinheiro emprestado.</p>
     <label className="flex gap-2 text-xs"><input type="checkbox" checked={conferido} onChange={ev=>setConferido(ev.target.checked)}/><span>Conferi o montante, a taxa, as parcelas e autorizei substituir as cobranças abertas.</span></label>
-    <button className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40" disabled={!conferido || !valido.success || fora || motivo.trim().length<3 || !!e.socio_id || primeiro<hojeISO() || salvar.isPending} onClick={()=>{
+    <button className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40" disabled={!conferido || !valido.success || fora || motivo.trim().length<3 || temSocio || primeiro<hojeISO() || salvar.isPending} onClick={()=>{
       const id = chave ?? crypto.randomUUID(); setChave(id);
-      const d = criarAcordoSchema.safeParse({...input,emprestimo:e.id,motivo,chave:id,principalEsperado:principal,jurosEsperados:juros,conferido:true});
+      const d = criarAcordoAgrupadoSchema.safeParse({...input,origens,motivo,chave:id,conferido:true});
       if (!d.success) {toast.error("Confira os dados da simulação.");return;} salvar.mutate({data:d.data});
     }}>{salvar.isPending ? "Confirmando…" : "Confirmar acordo e substituir cobranças"}</button>
   </div>;

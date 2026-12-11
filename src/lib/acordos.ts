@@ -24,6 +24,33 @@ export const criarAcordoSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["montante"], message: "O acordo não pode exceder a dívida atual conferida." });
 });
 
+/** Valores individuais conferidos antes de reunir contratos. */
+export const origemAcordoSchema = z.object({
+  emprestimo: z.string().uuid(),
+  principalEsperado: z.number().finite().min(0),
+  jurosEsperados: z.number().finite().min(0),
+});
+
+export function somarOrigens(origens: z.infer<typeof origemAcordoSchema>[]) {
+  const principal = origens.reduce((s, o) => s + Math.round(o.principalEsperado * 100), 0) / 100;
+  const juros = origens.reduce((s, o) => s + Math.round(o.jurosEsperados * 100), 0) / 100;
+  return { principal, juros };
+}
+
+export const criarAcordoAgrupadoSchema = z.object({
+  origens: z.array(origemAcordoSchema).min(1).max(20).refine(
+    os => new Set(os.map(o => o.emprestimo)).size === os.length,
+    "Não repita empréstimos no acordo.",
+  ),
+  montante: z.number().positive().finite(), taxa: z.number().min(0).max(100).finite(),
+  quantidade: z.number().int().min(1).max(120), primeiro: z.string(),
+  motivo: z.string().trim().min(3).max(1000), chave: z.string().uuid(), conferido: z.literal(true),
+}).superRefine((v, ctx) => {
+  const { principal, juros } = somarOrigens(v.origens);
+  const r = criarAcordoSchema.safeParse({ ...v, emprestimo: v.origens[0]?.emprestimo, principalEsperado: principal, jurosEsperados: juros });
+  if (!r.success) for (const issue of r.error.issues) ctx.addIssue(issue);
+});
+
 /** SAC em centavos; o eventual resíduo de divisão fica na última amortização. */
 export function simularAcordo(input: z.input<typeof simulacaoSchema>) {
   const d = simulacaoSchema.parse(input);

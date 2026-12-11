@@ -211,6 +211,13 @@
       "when": 1796956885950,
       "tag": "0029_acordos_escrita_somente_operacoes",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796957126746,
+      "tag": "0030_acordos_multiplos_contratos",
+      "breakpoints": true
     }
   ]
 }

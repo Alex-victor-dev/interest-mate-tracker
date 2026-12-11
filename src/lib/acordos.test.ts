@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { criarAcordoSchema, resumoParcela, simularAcordo } from "./acordos";
+import { criarAcordoAgrupadoSchema, criarAcordoSchema, somarOrigens, resumoParcela, simularAcordo } from "./acordos";
 
 describe("acordos SAC", () => {
+  const origens = [
+    { emprestimo: "11111111-1111-4111-8111-111111111111", principalEsperado: 5000, jurosEsperados: 620 },
+    { emprestimo: "22222222-2222-4222-8222-222222222222", principalEsperado: 2200, jurosEsperados: 0 },
+  ];
+  it("soma apenas os contratos selecionados, com centavos e juros restantes", () => {
+    expect(somarOrigens(origens)).toEqual({ principal: 7200, juros: 620 });
+    expect(somarOrigens([origens[0]!])).toEqual({ principal: 5000, juros: 620 });
+    expect(somarOrigens([{...origens[0]!,principalEsperado:0.1},{...origens[1]!,principalEsperado:0.2}]).principal).toBe(0.3);
+  });
+  it("reúne dois contratos num único SAC e impede duplicidade ou montante acima da dívida", () => {
+    const d = {origens,montante:7200,taxa:20,quantidade:6,primeiro:"2027-01-01",motivo:"Acordo dos dois contratos",chave:"33333333-3333-4333-8333-333333333333",conferido:true};
+    expect(criarAcordoAgrupadoSchema.safeParse(d).success).toBe(true);
+    expect(simularAcordo(d)[0]?.total).toBe(2640);
+    expect(criarAcordoAgrupadoSchema.safeParse({...d,origens:[origens[0],origens[0]]}).success).toBe(false);
+    expect(criarAcordoAgrupadoSchema.safeParse({...d,montante:7820.01}).success).toBe(false);
+    expect(criarAcordoAgrupadoSchema.safeParse({...d,conferido:false}).success).toBe(false);
+  });
   for (const [n, amort, primeira, ultima, juros] of [[6,1200,2640,1440,5040],[8,900,2340,1080,6480],[10,720,2160,864,7920],[12,600,2040,720,9360]]) {
     it(`simula 7200 a 20% em ${n} parcelas`, () => {
       const l = simularAcordo({ montante: 7200, taxa: 20, quantidade: n!, primeiro: "2027-01-31" });

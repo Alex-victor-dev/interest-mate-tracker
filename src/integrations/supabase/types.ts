@@ -65,6 +65,46 @@ export type Database = {
           },
         ]
       }
+      acordo_origens: {
+        Row: {
+          acordo_id: string
+          emprestimo_id: string
+          juros_abertos: number
+          principal: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acordo_id: string
+          emprestimo_id: string
+          juros_abertos: number
+          principal: number
+          user_id: string
+        }
+        Update: {
+          acordo_id?: string
+          emprestimo_id?: string
+          juros_abertos?: number
+          principal?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acordo_origens_acordo_id_fkey"
+            columns: ["acordo_id"]
+            isOneToOne: false
+            referencedRelation: "acordos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acordo_origens_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: true
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       acordo_parcelas: {
         Row: {
           acordo_id: string
@@ -1170,6 +1210,18 @@ export type Database = {
           _motivo: string
           _primeiro: string
           _principal_esperado: number
+          _quantidade: number
+          _taxa: number
+        }
+        Returns: string
+      }
+      criar_acordo_agrupado: {
+        Args: {
+          _chave: string
+          _montante: number
+          _motivo: string
+          _origens: Json
+          _primeiro: string
           _quantidade: number
           _taxa: number
         }
