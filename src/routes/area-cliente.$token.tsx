@@ -191,7 +191,8 @@ type Enviar = (d: { cobrancaId?: string; emprestimoId?: string; valorJuros: numb
 
 function Area({ area, vinculada, podeVincular, onVincular, enviar }: { enviar: Enviar; area: AreaCliente; vinculada: boolean; podeVincular: boolean; onVincular: () => void }) {
   const ativos = area.contratos.filter((c) => c.ativo);
-  const quitados = area.contratos.filter((c) => !c.ativo);
+  const quitados = area.contratos.filter((c) => !c.ativo && !c.renegociado);
+  const renegociados = area.contratos.filter((c) => c.renegociado);
   const vencidas = ativos.flatMap((c) => c.cobrancas).filter((c) => c.situacao === "atrasado");
   return (
     <div className="min-h-screen bg-background pb-12 font-sans text-foreground">
@@ -217,6 +218,7 @@ function Area({ area, vinculada, podeVincular, onVincular, enviar }: { enviar: E
         <Indique area={area} />
         {ativos.length > 0 && <Secao titulo={`Contratos ativos (${ativos.length})`}>{ativos.map((c) => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
         {quitados.length > 0 && <Secao titulo={`Contratos quitados (${quitados.length})`}>{quitados.map((c) => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
+        {renegociados.length > 0 && <Secao titulo={`Contratos renegociados (${renegociados.length})`}><p className="text-xs text-muted-foreground">As cobranças antigas foram substituídas. Consulte com seu credor as parcelas do acordo.</p>{renegociados.map(c => <Contrato key={c.id} c={c} credor={area.credor} enviar={enviar} />)}</Secao>}
         <p className="px-2 text-center text-[11px] text-muted-foreground">Esta área só mostra o que o credor registrou. Comprovantes enviados ficam aguardando o credor; o pagamento só conta depois que ele confirma o recebimento.</p>
       </main>
     </div>
@@ -247,9 +249,9 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
         <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Wallet className="size-5" /></div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{brl(c.valorOriginal)} · {c.taxa}% ao mês</p>
-          <p className="text-[11px] text-muted-foreground">Desde {dataBR(c.dataEmprestimo)}{c.ativo ? ` · vence dia ${c.diaVencimento}` : c.dataQuitacao ? ` · quitado em ${dataBR(c.dataQuitacao)}` : " · quitado"}</p>
+          <p className="text-[11px] text-muted-foreground">Desde {dataBR(c.dataEmprestimo)}{c.renegociado ? " · substituído por acordo" : c.ativo ? ` · vence dia ${c.diaVencimento}` : c.dataQuitacao ? ` · quitado em ${dataBR(c.dataQuitacao)}` : " · quitado"}</p>
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${c.ativo ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{c.ativo ? "Ativo" : "Quitado"}</span>
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${c.ativo ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{c.renegociado ? "Renegociado" : c.ativo ? "Ativo" : "Quitado"}</span>
         <ChevronDown className={`size-4 text-muted-foreground transition ${aberto ? "rotate-180" : ""}`} />
       </button>
       {aberto && (
@@ -257,7 +259,7 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
           <div className="grid grid-cols-2 gap-2 text-xs">
             <Info r="Valor original" v={brl(c.valorOriginal)} />
             <Info r="Principal amortizado" v={c.amortizado > 0 ? brl(c.amortizado) : "Nenhum"} />
-            <Info r="Saldo de principal" v={brl(c.saldo)} destaque />
+            <Info r={c.renegociado ? "Principal na origem (histórico)" : "Saldo de principal"} v={brl(c.saldo)} destaque />
             <Info r="Juros do próximo período" v={c.ativo ? brl(c.jurosMes) : "—"} />
           </div>
           <p className="text-[11px] text-muted-foreground">

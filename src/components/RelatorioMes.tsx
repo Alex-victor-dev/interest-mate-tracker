@@ -97,7 +97,7 @@ export function RelatorioMes({ clientes, emprestimos, cobrancas }: Props) {
             String(e.taxa_juros_mensal).replace(".", ","),
             dataBR(e.data_emprestimo),
             String(e.dia_vencimento),
-            e.status === "ativo" ? "Ativo" : "Quitado",
+            e.status === "renegociado" ? "Renegociado" : e.status === "ativo" ? "Ativo" : "Quitado",
             num(jurosMensal(e)),
             num(recebido),
             num(e.status === "ativo" ? e.valor_principal + emAberto : 0),

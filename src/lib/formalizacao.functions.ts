@@ -72,11 +72,11 @@ export const obterFormalizacaoPublica = createServerFn({ method: "POST" })
     if (f.emprestimo_id && f.status === "CONCLUIDO") {
       const { data: e } = await db
         .from("emprestimos")
-        .select("id, status, valor_principal, taxa_juros_mensal, base_juros, amortizacao_habilitada")
+        .select("id, status, renegociado_em, valor_principal, taxa_juros_mensal, base_juros, amortizacao_habilitada")
         .eq("id", f.emprestimo_id)
         .eq("user_id", f.user_id)
         .maybeSingle();
-      if (e && e.status === "ativo") {
+      if (e && e.status === "ativo" && !e.renegociado_em) {
         const { data: partes } = await db
           .from("pagamento_partes")
           .select("emprestimo_id, valor, mes_referencia")

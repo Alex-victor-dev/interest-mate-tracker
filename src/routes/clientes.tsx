@@ -149,7 +149,9 @@ function ClientesPage() {
                           <span>
                             {dataBR(e.data_emprestimo)} · {brl(e.valor_principal)} · juros {brl(jurosMensal(e))}/mês
                           </span>
-                          {e.status === "quitado" ? (
+                          {e.status === "renegociado" ? (
+                            <span className="text-xs font-semibold text-primary">Renegociado</span>
+                          ) : e.status === "quitado" ? (
                             <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
                               Quitado
                             </span>

@@ -65,6 +65,147 @@ export type Database = {
           },
         ]
       }
+      acordo_parcelas: {
+        Row: {
+          acordo_id: string
+          amortizacao: number
+          id: string
+          juros: number
+          numero: number
+          saldo_inicial: number
+          user_id: string
+          valor_pago: number
+          vencimento: string
+        }
+        ComputedFields: never
+        Insert: {
+          acordo_id: string
+          amortizacao: number
+          id?: string
+          juros: number
+          numero: number
+          saldo_inicial: number
+          user_id: string
+          valor_pago?: number
+          vencimento: string
+        }
+        Update: {
+          acordo_id?: string
+          amortizacao?: number
+          id?: string
+          juros?: number
+          numero?: number
+          saldo_inicial?: number
+          user_id?: string
+          valor_pago?: number
+          vencimento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acordo_parcelas_acordo_id_fkey"
+            columns: ["acordo_id"]
+            isOneToOne: false
+            referencedRelation: "acordos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acordo_recebimentos: {
+        Row: {
+          chave: string
+          created_at: string
+          data_pagamento: string
+          id: string
+          parcela_id: string
+          user_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          created_at?: string
+          data_pagamento: string
+          id?: string
+          parcela_id: string
+          user_id: string
+          valor: number
+        }
+        Update: {
+          chave?: string
+          created_at?: string
+          data_pagamento?: string
+          id?: string
+          parcela_id?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acordo_recebimentos_parcela_id_fkey"
+            columns: ["parcela_id"]
+            isOneToOne: false
+            referencedRelation: "acordo_parcelas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acordos: {
+        Row: {
+          chave: string
+          created_at: string
+          emprestimo_id: string
+          id: string
+          juros_abertos_origem: number
+          montante: number
+          motivo: string
+          primeiro_vencimento: string
+          principal_origem: number
+          quantidade: number
+          status: string
+          taxa_mensal: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          created_at?: string
+          emprestimo_id: string
+          id?: string
+          juros_abertos_origem: number
+          montante: number
+          motivo: string
+          primeiro_vencimento: string
+          principal_origem: number
+          quantidade: number
+          status?: string
+          taxa_mensal: number
+          user_id: string
+        }
+        Update: {
+          chave?: string
+          created_at?: string
+          emprestimo_id?: string
+          id?: string
+          juros_abertos_origem?: number
+          montante?: number
+          motivo?: string
+          primeiro_vencimento?: string
+          principal_origem?: number
+          quantidade?: number
+          status?: string
+          taxa_mensal?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acordos_emprestimo_id_fkey"
+            columns: ["emprestimo_id"]
+            isOneToOne: true
+            referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       amortizacao_historico: {
         Row: {
           alterado_por: string | null
@@ -190,6 +331,7 @@ export type Database = {
           mes_referencia: string
           pago_registrado_em: string | null
           status: string
+          substituida_acordo_id: string | null
           updated_at: string
           user_id: string
           valor_pago: number | null
@@ -205,6 +347,7 @@ export type Database = {
           mes_referencia: string
           pago_registrado_em?: string | null
           status?: string
+          substituida_acordo_id?: string | null
           updated_at?: string
           user_id: string
           valor_pago?: number | null
@@ -219,6 +362,7 @@ export type Database = {
           mes_referencia?: string
           pago_registrado_em?: string | null
           status?: string
+          substituida_acordo_id?: string | null
           updated_at?: string
           user_id?: string
           valor_pago?: number | null
@@ -230,6 +374,13 @@ export type Database = {
             columns: ["emprestimo_id"]
             isOneToOne: false
             referencedRelation: "emprestimos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cobrancas_juros_substituida_acordo_id_fkey"
+            columns: ["substituida_acordo_id"]
+            isOneToOne: false
+            referencedRelation: "acordos"
             referencedColumns: ["id"]
           },
         ]
@@ -437,6 +588,7 @@ export type Database = {
           juros_atraso_cada_dias: number
           juros_diario: number
           observacoes: string | null
+          renegociado_em: string | null
           repasse: boolean
           socio_id: string | null
           status: string
@@ -467,6 +619,7 @@ export type Database = {
           juros_atraso_cada_dias?: number
           juros_diario?: number
           observacoes?: string | null
+          renegociado_em?: string | null
           repasse?: boolean
           socio_id?: string | null
           status?: string
@@ -496,6 +649,7 @@ export type Database = {
           juros_atraso_cada_dias?: number
           juros_diario?: number
           observacoes?: string | null
+          renegociado_em?: string | null
           repasse?: boolean
           socio_id?: string | null
           status?: string
@@ -1007,6 +1161,20 @@ export type Database = {
       }
       confirmar_comprovante: { Args: { _id: string }; Returns: string }
       cpf_valido_sql: { Args: { _cpf: string }; Returns: boolean }
+      criar_acordo: {
+        Args: {
+          _chave: string
+          _emprestimo: string
+          _juros_esperados: number
+          _montante: number
+          _motivo: string
+          _primeiro: string
+          _principal_esperado: number
+          _quantidade: number
+          _taxa: number
+        }
+        Returns: string
+      }
       efetivar_formalizacao: { Args: { _id: string }; Returns: string }
       estornar_pagamento: {
         Args: { _motivo: string; _pagamento_id: string }
@@ -1015,6 +1183,15 @@ export type Database = {
       minimo_amortizacao: {
         Args: { _emprestimo: string; _previsto: number }
         Returns: number
+      }
+      receber_parcela_acordo: {
+        Args: {
+          _chave: string
+          _data: string
+          _parcela: string
+          _valor: number
+        }
+        Returns: string
       }
       recusar_comprovante: {
         Args: { _id: string; _motivo: string }

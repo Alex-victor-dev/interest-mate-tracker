@@ -183,6 +183,34 @@
       "when": 1796920124415,
       "tag": "0025_desfazer_pagamento_1h",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796956429479,
+      "tag": "0026_acordos_parcelados_sac",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796956475896,
+      "tag": "0027_acordos_politicas_otimizadas",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796956825501,
+      "tag": "0028_acordos_bloquear_comprovante_antigo",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796956885950,
+      "tag": "0029_acordos_escrita_somente_operacoes",
+      "breakpoints": true
     }
   ]
 }

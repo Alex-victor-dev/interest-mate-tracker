@@ -1,0 +1,1 @@
+CREATE TRIGGER proteger_comprovante_renegociado BEFORE INSERT ON public.comprovantes_pagamento FOR EACH ROW EXECUTE FUNCTION public.proteger_cobranca_renegociada();

@@ -1,0 +1,1 @@
+ALTER POLICY acordos_dono ON public.acordos USING(user_id=(select auth.uid())); ALTER POLICY acordo_parcelas_dono ON public.acordo_parcelas USING(user_id=(select auth.uid())); ALTER POLICY acordo_recebimentos_dono ON public.acordo_recebimentos USING(user_id=(select auth.uid()));

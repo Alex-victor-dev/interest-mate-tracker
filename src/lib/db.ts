@@ -93,12 +93,13 @@ export const listarEmprestimos = async (): Promise<Emprestimo[]> => {
   const { data, error } = await supabase
     .from("emprestimos")
     .select(
-      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, observacoes, juros_diario, juros_atraso_cada_dias, socio_id, taxa_socio, base_juros, amortizacao_habilitada, amortizacao_modo, tipo_participacao_socio, amortizacao_minimo_tipo, amortizacao_minimo",
+      "id, cliente_id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, renegociado_em, data_quitacao, observacoes, juros_diario, juros_atraso_cada_dias, socio_id, taxa_socio, base_juros, amortizacao_habilitada, amortizacao_modo, tipo_participacao_socio, amortizacao_minimo_tipo, amortizacao_minimo",
     )
     .order("data_emprestimo", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((e) => ({
     ...e,
+    status: e.renegociado_em ? "renegociado" : e.status,
     valor_principal: Number(e.valor_principal),
     taxa_juros_mensal: Number(e.taxa_juros_mensal),
     juros_diario: Number(e.juros_diario ?? 0),
@@ -169,6 +170,7 @@ export const listarCobrancas = async (): Promise<Cobranca[]> => {
     .select(
       "id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status, pago_registrado_em",
     )
+    .is("substituida_acordo_id", null)
     .order("data_vencimento");
   if (error) throw error;
   return (data ?? []).map((c) => ({

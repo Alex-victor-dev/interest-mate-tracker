@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcessoRouteImport } from './routes/acesso'
+import { Route as AcordosRouteImport } from './routes/acordos'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ComprovantesRouteImport } from './routes/comprovantes'
@@ -35,6 +36,11 @@ const IndexRoute = IndexRouteImport.update({
 const AcessoRoute = AcessoRouteImport.update({
   id: '/acesso',
   path: '/acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcordosRoute = AcordosRouteImport.update({
+  id: '/acordos',
+  path: '/acordos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -116,6 +122,7 @@ const PedirCodigoRoute = PedirCodigoRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/acordos': typeof AcordosRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/comprovantes': typeof ComprovantesRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/acordos': typeof AcordosRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/comprovantes': typeof ComprovantesRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/acordos': typeof AcordosRoute
   '/auth': typeof AuthRoute
   '/clientes': typeof ClientesRoute
   '/comprovantes': typeof ComprovantesRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acesso'
+    | '/acordos'
     | '/auth'
     | '/clientes'
     | '/comprovantes'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/acesso'
+    | '/acordos'
     | '/auth'
     | '/clientes'
     | '/comprovantes'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/acesso'
+    | '/acordos'
     | '/auth'
     | '/clientes'
     | '/comprovantes'
@@ -234,6 +246,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcessoRoute: typeof AcessoRoute
+  AcordosRoute: typeof AcordosRoute
   AuthRoute: typeof AuthRoute
   ClientesRoute: typeof ClientesRoute
   ComprovantesRoute: typeof ComprovantesRoute
@@ -265,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/acesso'
       fullPath: '/acesso'
       preLoaderRoute: typeof AcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acordos': {
+      id: '/acordos'
+      path: '/acordos'
+      fullPath: '/acordos'
+      preLoaderRoute: typeof AcordosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -378,6 +398,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcessoRoute: AcessoRoute,
+  AcordosRoute: AcordosRoute,
   AuthRoute: AuthRoute,
   ClientesRoute: ClientesRoute,
   ComprovantesRoute: ComprovantesRoute,

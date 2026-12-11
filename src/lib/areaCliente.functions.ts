@@ -177,9 +177,9 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
   if (!d.cobrancaId) return gravarAvulso(db, a, d, ext, bytes);
   const { data: c } = await db.from("cobrancas_juros").select("id, emprestimo_id, valor_previsto, status, data_pagamento").eq("id", d.cobrancaId).eq("user_id", a.user_id).maybeSingle();
   if (!c) throw new Error("Cobrança não encontrada.");
-  const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, data_emprestimo, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", c.emprestimo_id).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
+  const { data: e } = await db.from("emprestimos").select("id, status, renegociado_em, amortizacao_habilitada, data_emprestimo, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", c.emprestimo_id).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
   if (!e) throw new Error("Cobrança não encontrada.");
-  if (e.status !== "ativo") throw new Error("Este contrato não está ativo.");
+  if (e.status !== "ativo" || e.renegociado_em) throw new Error("Este contrato não está ativo ou foi substituído por um acordo.");
   if (d.data < e.data_emprestimo) throw new Error("A data é anterior ao empréstimo.");
   if (c.data_pagamento || c.status === "pago" || c.status.startsWith("cancel")) throw new Error("Esta cobrança já está paga.");
   const { data: aguardando } = await db.from("comprovantes_pagamento").select("id").eq("cobranca_id", c.id).eq("status", "aguardando").maybeSingle();
@@ -213,9 +213,9 @@ async function gravarComprovante(db: Db, a: Acesso, d: EntradaComprovante) {
 /** Amortização independente: só principal, sem cobrança, quando o credor liberou esse modo. */
 async function gravarAvulso(db: Db, a: Acesso, d: EntradaComprovante, ext: string, bytes: Uint8Array) {
   if (!d.emprestimoId) throw new Error("Empréstimo não informado.");
-  const { data: e } = await db.from("emprestimos").select("id, status, amortizacao_habilitada, amortizacao_modo, base_juros, data_emprestimo, valor_principal, taxa_juros_mensal, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", d.emprestimoId).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
+  const { data: e } = await db.from("emprestimos").select("id, status, renegociado_em, amortizacao_habilitada, amortizacao_modo, base_juros, data_emprestimo, valor_principal, taxa_juros_mensal, amortizacao_minimo_tipo, amortizacao_minimo").eq("id", d.emprestimoId).eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).maybeSingle();
   if (!e) throw new Error("Empréstimo não encontrado.");
-  if (e.status !== "ativo") throw new Error("Este contrato não está ativo.");
+  if (e.status !== "ativo" || e.renegociado_em) throw new Error("Este contrato não está ativo ou foi substituído por um acordo.");
   if (!e.amortizacao_habilitada || e.amortizacao_modo !== "independente" || !e.base_juros) throw new Error("Amortização independente não está liberada neste empréstimo.");
   if (d.data < e.data_emprestimo) throw new Error("A data é anterior ao empréstimo.");
   if (d.valorJuros > 0) throw new Error("Juros são enviados pela cobrança do mês.");
@@ -262,14 +262,14 @@ async function montarArea(db: Db, a: Acesso) {
     db.from("clientes").select("nome").eq("id", a.cliente_id).eq("user_id", a.user_id).maybeSingle(),
     db.from("credor_perfil").select("nome, telefone").eq("user_id", a.user_id).maybeSingle(),
     db.from("emprestimos")
-      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, data_quitacao, base_juros, amortizacao_habilitada, amortizacao_modo, juros_diario, juros_atraso_cada_dias, amortizacao_minimo_tipo, amortizacao_minimo")
+      .select("id, valor_principal, taxa_juros_mensal, data_emprestimo, dia_vencimento, status, renegociado_em, data_quitacao, base_juros, amortizacao_habilitada, amortizacao_modo, juros_diario, juros_atraso_cada_dias, amortizacao_minimo_tipo, amortizacao_minimo")
       .eq("cliente_id", a.cliente_id).eq("user_id", a.user_id).order("data_emprestimo", { ascending: false }),
   ]);
   const ids = (emps ?? []).map((e) => e.id);
   const vazio = { data: [] as never[] };
   const [cob, pag, partes, forms, docs, comps] = ids.length
     ? await Promise.all([
-        db.from("cobrancas_juros").select("id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status").in("emprestimo_id", ids).eq("user_id", a.user_id).order("mes_referencia", { ascending: false }),
+        db.from("cobrancas_juros").select("id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status").in("emprestimo_id", ids).eq("user_id", a.user_id).is("substituida_acordo_id", null).order("mes_referencia", { ascending: false }),
         db.from("pagamentos").select("id, emprestimo_id, data_pagamento, valor_total, valor_desconto, estorno_de, created_at").in("emprestimo_id", ids).eq("user_id", a.user_id).order("data_pagamento", { ascending: false }),
         db.from("pagamento_partes").select("pagamento_id, emprestimo_id, cobranca_id, tipo, valor, mes_referencia").in("emprestimo_id", ids).eq("user_id", a.user_id),
         db.from("formalizacoes").select("emprestimo_id, pdf_final").in("emprestimo_id", ids).eq("user_id", a.user_id).eq("status", "CONCLUIDO"),
@@ -312,7 +312,8 @@ async function montarArea(db: Db, a: Acesso) {
     }
     return {
       id: e.id,
-      ativo: e.status === "ativo",
+      ativo: e.status === "ativo" && !e.renegociado_em,
+      renegociado: !!e.renegociado_em,
       dataEmprestimo: e.data_emprestimo,
       dataQuitacao: e.data_quitacao,
       diaVencimento: e.dia_vencimento,
@@ -324,8 +325,8 @@ async function montarArea(db: Db, a: Acesso) {
       jurosMes,
       jurosDiario: Number(e.juros_diario ?? 0),
       jurosAtrasoCadaDias: Number(e.juros_atraso_cada_dias ?? 1),
-      amortizacaoHabilitada: e.status === "ativo" && !!e.amortizacao_habilitada,
-      amortizacaoIndependente: e.status === "ativo" && !!e.amortizacao_habilitada && e.amortizacao_modo === "independente" && !!e.base_juros,
+      amortizacaoHabilitada: e.status === "ativo" && !e.renegociado_em && !!e.amortizacao_habilitada,
+      amortizacaoIndependente: e.status === "ativo" && !e.renegociado_em && !!e.amortizacao_habilitada && e.amortizacao_modo === "independente" && !!e.base_juros,
       minimoTipo: (e.amortizacao_minimo_tipo ?? null) as string | null,
       minimoValor: e.amortizacao_minimo == null ? null : Number(e.amortizacao_minimo),
       cobrancas,

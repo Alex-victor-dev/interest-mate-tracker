@@ -157,7 +157,7 @@ function RepassesPage() {
                 {finais.get(e.id) && <p className="text-[11px] text-muted-foreground">Cliente final: {finais.get(e.id)}</p>}
                 <p className="text-[11px] text-muted-foreground">{socio ? `Dinheiro de ${socio}` : "Dinheiro seu"} · desde {dataBR(e.data_emprestimo)}</p>
               </div>
-              {e.status === "quitado" ? <span className="text-[10px] font-bold uppercase text-muted-foreground">Quitado</span> : aberta && <StatusBadge status={statusCobranca(aberta)} />}
+              {e.status === "renegociado" ? <span className="text-[10px] font-bold uppercase text-primary">Renegociado</span> : e.status === "quitado" ? <span className="text-[10px] font-bold uppercase text-muted-foreground">Quitado</span> : aberta && <StatusBadge status={statusCobranca(aberta)} />}
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div><p className="text-muted-foreground">Valor</p><p className="font-semibold">{brl(e.valor_principal)}</p></div>

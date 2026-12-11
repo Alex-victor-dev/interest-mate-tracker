@@ -15,7 +15,8 @@ export type Emprestimo = {
   taxa_juros_mensal: number;
   data_emprestimo: string;
   dia_vencimento: number;
-  status: "ativo" | "quitado";
+  status: "ativo" | "quitado" | "renegociado";
+  renegociado_em?: string | null;
   data_quitacao: string | null;
   observacoes: string | null;
   /** Valor fixo em R$ somado por dia de atraso (0 = sem juros diário). */

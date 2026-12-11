@@ -1,0 +1,1 @@
+REVOKE INSERT,UPDATE,DELETE ON public.acordos,public.acordo_parcelas,public.acordo_recebimentos FROM authenticated,anon;

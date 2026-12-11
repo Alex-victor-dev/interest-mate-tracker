@@ -108,7 +108,9 @@ function EmprestimosPage() {
                     {dataBR(e.data_emprestimo)} · {e.taxa_juros_mensal}% ao mês · vence dia {e.dia_vencimento}
                   </p>
                 </div>
-                {e.status === "quitado" ? (
+                {e.status === "renegociado" ? (
+                  <Link to="/acordos" className="text-xs font-semibold text-primary">Renegociado · ver acordo</Link>
+                ) : e.status === "quitado" ? (
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
                     Quitado
                   </span>
@@ -246,6 +248,11 @@ function EmprestimosPage() {
                     {textoAtraso(e.juros_diario, e.juros_atraso_cada_dias)} · <u>Alterar</u>
                   </span>
                 </button>
+              )}
+              {e.status === "ativo" && (
+                <Link to="/acordos" search={{ emprestimo: e.id }} className="mt-3 block w-full rounded-lg bg-primary/10 py-3 text-center text-xs font-semibold text-primary">
+                  Simular acordo / parcelar dívida
+                </Link>
               )}
               {e.status === "ativo" && (
                 <button

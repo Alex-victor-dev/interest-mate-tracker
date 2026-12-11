@@ -61,6 +61,7 @@ export function AppShell({
             )}
           </Link>
           <Link to="/indicacoes" className="flex h-9 items-center whitespace-nowrap rounded-full border border-border bg-muted px-3 text-xs font-semibold">Indicações</Link>
+          <Link to="/acordos" className="flex h-9 items-center whitespace-nowrap rounded-full border border-border bg-muted px-3 text-xs font-semibold">Acordos</Link>
           {souSocio.data && (
             <Link to="/meu-painel" className="flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground">
               Painel do sócio
