@@ -12,3 +12,6 @@
 
 - [x] Acordos com sócio: taxa negociável, capital proporcional, detalhamento e leitura protegida
 - [x] Verificar simulação no painel e cálculos/segurança em ambiente fictício isolado
+
+- [x] Antecipação: configuração por cliente, lembretes manuais e baixa com desconto separado
+- [x] Verificar regras de antecipação e telas sem gravar pagamentos reais

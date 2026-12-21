@@ -22,7 +22,7 @@ const userId = async () => {
 export const listarClientes = async (): Promise<Cliente[]> => {
   const { data, error } = await supabase
     .from("clientes")
-    .select("id, nome, cpf, telefone, observacoes")
+    .select("id, nome, cpf, telefone, observacoes, antecipacao_ativa, antecipacao_dias, antecipacao_desconto")
     .order("nome");
   if (error) throw error;
   return data as Cliente[];
@@ -34,11 +34,15 @@ export const salvarCliente = async (input: {
   cpf?: string;
   telefone: string;
   observacoes: string;
+  antecipacao_ativa?: boolean;
+  antecipacao_dias?: number;
+  antecipacao_desconto?: number;
 }) => {
   if (input.id) {
     const { error } = await supabase
       .from("clientes")
       .update({
+        ...(input.antecipacao_ativa !== undefined ? { antecipacao_ativa: input.antecipacao_ativa, antecipacao_dias: input.antecipacao_dias ?? 7, antecipacao_desconto: input.antecipacao_desconto ?? 5 } : {}),
         nome: input.nome,
         ...(input.cpf !== undefined ? { cpf: input.cpf || null } : {}),
         telefone: input.telefone || null,
@@ -168,7 +172,7 @@ export const listarCobrancas = async (): Promise<Cobranca[]> => {
   const { data, error } = await supabase
     .from("cobrancas_juros")
     .select(
-      "id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status, pago_registrado_em",
+      "id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status, pago_registrado_em, desconto_antecipacao",
     )
     .is("substituida_acordo_id", null)
     .order("data_vencimento");
@@ -241,17 +245,16 @@ export const registrarPagamento = async (input: {
   cobranca_id: string;
   valor_pago: number;
   data_pagamento: string;
-  /** false = abatimento parcial: guarda o valor e a cobrança segue em aberto. */
-  quitada?: boolean;
+  ja_pago: number;
+  aplicar_desconto?: boolean;
 }) => {
-  const { error } = await supabase
-    .from("cobrancas_juros")
-    .update(
-      input.quitada === false
-        ? { valor_pago: input.valor_pago }
-        : { valor_pago: input.valor_pago, data_pagamento: input.data_pagamento, status: "pago", pago_registrado_em: new Date().toISOString() },
-    )
-    .eq("id", input.cobranca_id);
+  const { error } = await supabase.rpc("registrar_juros_com_antecipacao", {
+    _cobranca: input.cobranca_id,
+    _valor: input.valor_pago,
+    _ja_pago: input.ja_pago,
+    _data: input.data_pagamento,
+    _aplicar_desconto: input.aplicar_desconto ?? false,
+  });
   if (error) throw error;
 };
 
@@ -260,6 +263,7 @@ export const desfazerPagamento = async (cobranca_id: string, vencimento: string)
     .from("cobrancas_juros")
     .update({
       valor_pago: null,
+      desconto_antecipacao: 0,
       data_pagamento: null,
       status: vencimento < hojeISO() ? "atrasado" : "pendente",
     })

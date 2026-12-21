@@ -4,8 +4,8 @@ import { diasParaLembrete, lembreteSocio, mensagemLembrete, telefoneWhatsApp } f
 describe("lembretes", () => {
   it("avisa no dia do vencimento", () => expect(diasParaLembrete("2026-11-12", "2026-11-12")).toBe(0));
   it("avisa dois dias antes", () => expect(diasParaLembrete("2026-11-14", "2026-11-12")).toBe(2));
-  it("não avisa um ou três dias antes", () => {
-    expect(diasParaLembrete("2026-11-13", "2026-11-12")).toBeNull();
+  it("avisa na véspera, mas não três dias antes", () => {
+    expect(diasParaLembrete("2026-11-13", "2026-11-12")).toBe(1);
     expect(diasParaLembrete("2026-11-15", "2026-11-12")).toBeNull();
   });
   it("avisa atrasados todo dia até pagar", () => {
@@ -66,5 +66,25 @@ describe("lembrete do sócio ao responsável", () => {
   });
   it("sem contato válido não gera link para um destinatário errado", () => {
     expect(lembreteSocio({ ...input, telefoneResponsavel: null })?.link).toBeNull();
+  });
+});
+
+describe("lembretes de antecipação", () => {
+  it("avisa 7 dias antes conforme configuração", () => {
+    expect(diasParaLembrete("2026-12-28", "2026-12-21", 7)).toBe(7);
+    expect(diasParaLembrete("2026-12-28", "2026-12-21")).toBeNull();
+    expect(diasParaLembrete("2026-12-31", "2026-12-21", 10)).toBe(10);
+  });
+  it("oferta de R$5 mostra 95, não 100", () => {
+    const m = mensagemLembrete({ nome: "Cliente exemplo", dias: 7, vencimento: "2026-12-28", juros: 100, principal: 1000, desconto: 5 });
+    expect(m).toContain("5,00 de desconto");
+    expect(m).toContain("95,00");
+    expect(m).toContain("até hoje");
+  });
+  it("véspera sem desconto fala amanhã e cobra 100", () => {
+    const m = mensagemLembrete({ nome: "Cliente exemplo", dias: 1, vencimento: "2026-12-28", juros: 100, principal: 1000 });
+    expect(m).toContain("vence amanhã");
+    expect(m).toContain("100,00");
+    expect(m).not.toContain("desconto");
   });
 });

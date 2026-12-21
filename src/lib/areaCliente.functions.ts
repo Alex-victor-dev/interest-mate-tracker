@@ -269,7 +269,7 @@ async function montarArea(db: Db, a: Acesso) {
   const vazio = { data: [] as never[] };
   const [cob, pag, partes, forms, docs, comps] = ids.length
     ? await Promise.all([
-        db.from("cobrancas_juros").select("id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status").in("emprestimo_id", ids).eq("user_id", a.user_id).is("substituida_acordo_id", null).order("mes_referencia", { ascending: false }),
+        db.from("cobrancas_juros").select("id, emprestimo_id, mes_referencia, valor_previsto, data_vencimento, valor_pago, data_pagamento, status, desconto_antecipacao").in("emprestimo_id", ids).eq("user_id", a.user_id).is("substituida_acordo_id", null).order("mes_referencia", { ascending: false }),
         db.from("pagamentos").select("id, emprestimo_id, data_pagamento, valor_total, valor_desconto, estorno_de, created_at").in("emprestimo_id", ids).eq("user_id", a.user_id).order("data_pagamento", { ascending: false }),
         db.from("pagamento_partes").select("pagamento_id, emprestimo_id, cobranca_id, tipo, valor, mes_referencia").in("emprestimo_id", ids).eq("user_id", a.user_id),
         db.from("formalizacoes").select("emprestimo_id, pdf_final").in("emprestimo_id", ids).eq("user_id", a.user_id).eq("status", "CONCLUIDO"),
@@ -292,7 +292,7 @@ async function montarArea(db: Db, a: Acesso) {
       const jurosPagos = (partes.data ?? []).filter((x) => x.cobranca_id === c.id && (x.tipo === "juros_periodo" || x.tipo === "desconto")).reduce((t, x) => t + Number(x.valor), 0);
       const jurosRestantes = c.data_pagamento || c.status === "pago" ? 0 : Math.max(0, Math.round((cc.valor_previsto - Math.max(jurosPagos, cc.valor_pago ?? 0)) * 100) / 100);
       const valorAtualizado = valorComAtraso(cc, Number(e.juros_diario ?? 0), hoje, Number(e.juros_atraso_cada_dias ?? 1));
-      return { id: c.id, jurosRestantes, valorAtualizado, mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
+      return { id: c.id, desconto: Number(c.desconto_antecipacao ?? 0), jurosRestantes, valorAtualizado, mes: c.mes_referencia, previsto: cc.valor_previsto, vencimento: c.data_vencimento, pago: cc.valor_pago, dataPagamento: c.data_pagamento, situacao: statusCobranca(cc, hoje) };
     });
     const pagamentos = (pag.data ?? []).filter((p) => p.emprestimo_id === e.id).map((p) => ({
       data: p.data_pagamento, total: Number(p.valor_total), desconto: Number(p.valor_desconto), estorno: !!p.estorno_de,

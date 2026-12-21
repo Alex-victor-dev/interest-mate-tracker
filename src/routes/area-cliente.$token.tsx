@@ -279,6 +279,7 @@ function Contrato({ c, credor, enviar }: { c: C; credor: AreaCliente["credor"]; 
                     <p className="text-[11px] text-muted-foreground">
                       Vence {dataBR(cb.vencimento)} · {brl(cb.previsto)}
                       {cb.situacao === "atrasado" && cb.valorAtualizado > cb.previsto && <span className="font-semibold text-destructive"> · hoje {brl(cb.valorAtualizado)}</span>}
+                      {cb.desconto > 0 && ` · desconto por antecipação ${brl(cb.desconto)}`}
                       {cb.situacao === "pago" && cb.pago != null && ` · pago ${brl(cb.pago)}${cb.dataPagamento ? ` em ${dataBR(cb.dataPagamento)}` : ""}`}
                     </p>
                   </div>

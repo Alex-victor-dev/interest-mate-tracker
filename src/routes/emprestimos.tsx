@@ -149,7 +149,7 @@ function EmprestimosPage() {
               {desfazivel && (
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs">
                   <span className="min-w-0 text-muted-foreground">
-                    Pago {brl(desfazivel.valor_pago ?? 0)} ({dataBR(desfazivel.data_vencimento)}) · desfazer disponível por {minutosParaDesfazer(desfazivel.pago_registrado_em)} min
+                    Pago {brl(desfazivel.valor_pago ?? 0)}{(desfazivel.desconto_antecipacao ?? 0) > 0 ? ` · desconto ${brl(desfazivel.desconto_antecipacao ?? 0)}` : ""} ({dataBR(desfazivel.data_vencimento)}) · desfazer disponível por {minutosParaDesfazer(desfazivel.pago_registrado_em)} min
                   </span>
                   <button
                     className="shrink-0 rounded-lg border border-destructive px-3 py-1.5 text-[11px] font-semibold text-destructive"
@@ -269,6 +269,7 @@ function EmprestimosPage() {
 
       {pagando && (
         <PagamentoDialog
+          cliente={(clientes.data ?? []).find((c) => c.id === (emprestimos.data ?? []).find((e) => e.id === pagando.cobranca.emprestimo_id)?.cliente_id)}
           cobranca={pagando.cobranca}
           jurosDiario={(emprestimos.data ?? []).find((x) => x.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
           cadaDias={(emprestimos.data ?? []).find((x) => x.id === pagando.cobranca.emprestimo_id)?.juros_atraso_cada_dias ?? 1}

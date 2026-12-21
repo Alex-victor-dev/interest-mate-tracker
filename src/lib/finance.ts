@@ -6,6 +6,9 @@ export type Cliente = {
   cpf: string | null;
   telefone: string | null;
   observacoes: string | null;
+  antecipacao_ativa?: boolean;
+  antecipacao_dias?: number;
+  antecipacao_desconto?: number;
 };
 
 export type Emprestimo = {
@@ -46,6 +49,7 @@ export type Cobranca = {
   valor_pago: number | null;
   data_pagamento: string | null;
   pago_registrado_em?: string | null;
+  desconto_antecipacao?: number;
   status: "pendente" | "pago" | "atrasado";
 };
 
@@ -233,4 +237,11 @@ export const previsaoMensal = (emprestimos: Emprestimo[], amortizacoes: Amortiza
   const centavos = (campo: "total" | "credor" | "socio") =>
     itens.reduce((s, item) => s + Math.round(item[campo] * 100), 0) / 100;
   return { itens, total: centavos("total"), credor: centavos("credor"), socio: centavos("socio") };
+};
+
+/** Incentivo só existe com antecedência mínima e nunca cobre toda a cobrança. */
+export const descontoAntecipacao = (cliente: Pick<Cliente, "antecipacao_ativa" | "antecipacao_dias" | "antecipacao_desconto"> | undefined, cobranca: Cobranca, data = hojeISO()) => {
+  const dias = Math.round((Date.parse(`${cobranca.data_vencimento}T12:00:00Z`) - Date.parse(`${data}T12:00:00Z`)) / 86400000);
+  const desconto = Number(cliente?.antecipacao_desconto ?? 5);
+  return cliente?.antecipacao_ativa && !cobranca.data_pagamento && dias >= (cliente.antecipacao_dias ?? 7) && desconto > 0 && desconto < cobranca.valor_previsto - (cobranca.valor_pago ?? 0) ? desconto : 0;
 };

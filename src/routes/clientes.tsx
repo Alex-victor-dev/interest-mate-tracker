@@ -34,7 +34,7 @@ function ClientesPage() {
   const [aberto, setAberto] = useState<string | null>(null);
   const qc = useQueryClient();
   const [excluindo, setExcluindo] = useState(false);
-  const [editando, setEditando] = useState<{ id: string; nome: string; cpf: string; telefone: string; observacoes: string } | null>(null);
+  const [editando, setEditando] = useState<{ id: string; nome: string; cpf: string; telefone: string; observacoes: string; antecipacao_ativa: boolean; antecipacao_dias: number; antecipacao_desconto: number } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [acessoDe, setAcessoDe] = useState<{ id: string; nome: string; telefone: string | null } | null>(null);
 
@@ -43,6 +43,7 @@ function ClientesPage() {
     const cpf = editando.cpf.replace(/\D/g, "");
     if (!editando.nome.trim()) { toast.error("Informe o nome."); return; }
     if (cpf && cpf.length !== 11) { toast.error("CPF precisa ter 11 números."); return; }
+    if (!Number.isInteger(editando.antecipacao_dias) || editando.antecipacao_dias < 2 || editando.antecipacao_dias > 365 || !Number.isFinite(editando.antecipacao_desconto) || editando.antecipacao_desconto < 0) { toast.error("Informe antecedência de 2 a 365 dias e desconto válido."); return; }
     setSalvando(true);
     try {
       await salvarCliente({ ...editando, nome: editando.nome.trim(), cpf });
@@ -201,12 +202,13 @@ function ClientesPage() {
                   </button>
                   <button
                     onClick={() =>
-                      setEditando({ id: c.id, nome: c.nome, cpf: c.cpf ?? "", telefone: c.telefone ?? "", observacoes: c.observacoes ?? "" })
+                      setEditando({ id: c.id, nome: c.nome, cpf: c.cpf ?? "", telefone: c.telefone ?? "", observacoes: c.observacoes ?? "", antecipacao_ativa: c.antecipacao_ativa ?? false, antecipacao_dias: c.antecipacao_dias ?? 7, antecipacao_desconto: c.antecipacao_desconto ?? 5 })
                     }
                     className="flex w-full items-center justify-center gap-1 rounded-lg border border-border py-2 text-xs font-semibold"
                   >
                     <Pencil className="size-3.5" /> Editar dados
                   </button>
+                  <p className="rounded-lg bg-muted p-2 text-xs">Antecipação: {c.antecipacao_ativa ? `${brl(c.antecipacao_desconto ?? 5)} de desconto com pelo menos ${c.antecipacao_dias ?? 7} dias de antecedência` : "desativada"}. Configure em Editar dados.</p>
                   <button
                     disabled={excluindo}
                     onClick={() => excluir(c.id, c.nome, emps.length)}
@@ -239,6 +241,13 @@ function ClientesPage() {
               />
             </label>
           ))}
+          <fieldset className="space-y-3 rounded-lg border border-border p-3">
+            <legend className="px-1 text-sm font-semibold">Desconto por antecipação</legend>
+            <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={editando.antecipacao_ativa} onChange={(e) => setEditando({ ...editando, antecipacao_ativa: e.target.checked })} /> Ativar incentivo para este cliente</label>
+            <label className="block text-xs">Antecedência mínima (dias)<input type="number" min="2" max="365" value={editando.antecipacao_dias} onChange={(e) => setEditando({ ...editando, antecipacao_dias: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block text-xs">Desconto (R$)<input type="number" min="0" step="0.01" value={editando.antecipacao_desconto} onChange={(e) => setEditando({ ...editando, antecipacao_desconto: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" /></label>
+            <p className="text-xs text-muted-foreground">Padrão: 7 dias. Na véspera, o lembrete não oferece desconto fora dessa regra. Envio manual pelo WhatsApp.</p>
+          </fieldset>
           <button
             disabled={salvando}
             onClick={salvarEdicao}

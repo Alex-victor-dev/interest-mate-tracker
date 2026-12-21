@@ -1,3 +1,4 @@
+import { descontoAntecipacao } from "@/lib/finance";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Copy, FileUp, MessageCircle, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -116,14 +117,14 @@ function Painel() {
     const emp = emps.find((e) => e.id === c.emprestimo_id);
     return valorComAtraso(c, emp?.juros_diario ?? 0, undefined, emp?.juros_atraso_cada_dias ?? 1);
   };
-  const pixDe = (c: Cobranca) => {
+  const pixDe = (c: Cobranca, valor = totalDe(c)) => {
     if (!chavePix) return null;
     try {
       return gerarPix({
         chave: chavePix,
         nome: perfil.data?.nome ?? "",
         cidade: perfil.data?.cidade ?? "",
-        valor: totalDe(c),
+        valor,
         txid: c.id,
       });
     } catch {
@@ -133,21 +134,25 @@ function Painel() {
 
   const lembretes = cobs.flatMap((c) => {
     if (statusCobranca(c) === "pago") return [];
-    const dias = diasParaLembrete(c.data_vencimento);
     const emp = emps.find((e) => e.id === c.emprestimo_id);
-    if (dias === null || !emp) return [];
+    if (!emp) return [];
     const cli = (clientes.data ?? []).find((x) => x.id === emp.cliente_id);
+    const dias = diasParaLembrete(c.data_vencimento, undefined, cli?.antecipacao_ativa ? (cli.antecipacao_dias ?? 7) : undefined);
+    if (dias === null) return [];
+    const desconto = descontoAntecipacao(cli, c);
+    const aPagar = Math.max(0, totalDe(c) - (c.valor_pago ?? 0) - desconto);
     const tel = telefoneWhatsApp(cli?.telefone ?? null);
-    const pix = pixDe(c);
+    const pix = pixDe(c, aPagar);
     const msg = mensagemLembrete({
       nome: cli?.nome ?? "",
       dias,
       vencimento: c.data_vencimento,
-      juros: totalDe(c),
+      juros: Math.max(0, totalDe(c) - (c.valor_pago ?? 0)),
+      desconto,
       principal: emp.valor_principal,
       pix,
     });
-    return [{ c, dias, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null, pix }];
+    return [{ c, dias, desconto, aPagar, nome: cli?.nome ?? "—", link: tel ? linkLembrete(tel, msg) : null, pix }];
   }).sort((a, b) => a.dias - b.dias);
 
   // Juros recebidos por mês (últimos 6 meses).
@@ -204,7 +209,7 @@ function Painel() {
                 <p className="text-[11px] text-muted-foreground">
                   {l.dias < 0 ? (
                     <span className="font-semibold text-destructive">Atrasado há {-l.dias} dia{l.dias < -1 ? "s" : ""}</span>
-                  ) : l.dias === 0 ? "Vence hoje" : `Vence em 2 dias (${dataBR(l.c.data_vencimento)})`} · {brl(totalDe(l.c))}
+                  ) : l.dias === 0 ? "Vence hoje" : l.dias === 1 ? "Vence amanhã" : `Vence em ${l.dias} dias (${dataBR(l.c.data_vencimento)})`} · {brl(l.aPagar)}{l.desconto > 0 ? ` com ${brl(l.desconto)} de desconto por antecipação` : ""}
                 </p>
               </div>
               {l.link ? (
@@ -294,6 +299,7 @@ function Painel() {
 
       {pagando && (
         <PagamentoDialog
+          cliente={(clientes.data ?? []).find((c) => c.id === emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.cliente_id)}
           cobranca={pagando.cobranca}
           jurosDiario={emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.juros_diario ?? 0}
           cadaDias={emps.find((e) => e.id === pagando.cobranca.emprestimo_id)?.juros_atraso_cada_dias ?? 1}

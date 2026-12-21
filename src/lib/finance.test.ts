@@ -163,3 +163,26 @@ describe("janela de 1 hora para desfazer pagamento", () => {
     expect(minutosParaDesfazer(null, t)).toBe(0);
   });
 });
+
+import { descontoAntecipacao } from "./finance";
+describe("desconto por cliente", () => {
+  const cli = { antecipacao_ativa: true, antecipacao_desconto: 5 };
+  it("padrão 7 dias: 7 ou mais recebe 5, 1 ou 6 não", () => {
+    expect(descontoAntecipacao(cli, cobranca(), "2026-12-02")).toBe(5);
+    expect(descontoAntecipacao(cli, cobranca(), "2026-12-01")).toBe(5);
+    expect(descontoAntecipacao(cli, cobranca(), "2026-12-03")).toBe(0);
+    expect(descontoAntecipacao(cli, cobranca(), "2026-12-08")).toBe(0);
+  });
+  it("respeita valor e dias individuais", () => expect(descontoAntecipacao({ ...cli, antecipacao_dias: 10, antecipacao_desconto: 12.5 }, cobranca(), "2026-11-29")).toBe(12.5));
+  it("desligado, pago, atraso ou desconto que cobre tudo não aplica", () => {
+    expect(descontoAntecipacao({ ...cli, antecipacao_ativa: false }, cobranca(), "2026-12-02")).toBe(0);
+    expect(descontoAntecipacao(cli, cobranca({ data_pagamento: "2026-12-01" }), "2026-12-02")).toBe(0);
+    expect(descontoAntecipacao(cli, cobranca(), "2026-12-10")).toBe(0);
+    expect(descontoAntecipacao({ ...cli, antecipacao_desconto: 300 }, cobranca(), "2026-12-02")).toBe(0);
+  });
+  it("não oferece desconto maior que o restante de um abatimento", () => expect(descontoAntecipacao(cli, cobranca({ valor_pago: 297 }), "2026-12-02")).toBe(0));
+  it("95 recebidos + 5 desconto fecha 100; parcial segue aberto", () => {
+    expect(aplicarAbatimento(0, 95, 100-5)).toEqual({ total: 95, quitada: true, falta: 0 });
+    expect(aplicarAbatimento(0, 90, 100-5)).toEqual({ total: 90, quitada: false, falta: 5 });
+  });
+});

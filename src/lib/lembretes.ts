@@ -4,9 +4,9 @@ const diasEntre = (de: string, ate: string) =>
   Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000);
 
 /** Dias até o vencimento quando há lembrete: 2 (daqui a dois dias), 0 (hoje) ou negativo (atrasado, todo dia até pagar). */
-export const diasParaLembrete = (vencimento: string, hoje = hojeISO()): number | null => {
+export const diasParaLembrete = (vencimento: string, hoje = hojeISO(), antecedencia?: number): number | null => {
   const d = diasEntre(hoje, vencimento);
-  return d === 0 || d === 2 || d < 0 ? d : null;
+  return d === 0 || d === 1 || d === 2 || d === antecedencia || d < 0 ? d : null;
 };
 
 /** Telefone brasileiro para o formato do WhatsApp (55 + DDD + número). */
@@ -24,11 +24,14 @@ export const mensagemLembrete = (input: {
   juros: number;
   principal: number;
   pix?: string | null;
+  desconto?: number;
 }) => {
   const primeiro = input.nome.trim().split(/\s+/)[0] ?? "";
   const total = input.principal + input.juros;
   let msg: string;
-  if (input.dias < 0) {
+  if ((input.desconto ?? 0) > 0) {
+    msg = `Olá, ${primeiro}! Sua cobrança de juros de ${brl(input.juros)} vence em ${dataBR(input.vencimento)}. Antecipando o pagamento até hoje, com ${input.dias} dias de antecedência, você ganha ${brl(input.desconto ?? 0)} de desconto e paga ${brl(input.juros - (input.desconto ?? 0))}. Envie o comprovante para conferência.`;
+  } else if (input.dias < 0) {
     const n = -input.dias;
     const fim =
       n >= 15
@@ -36,7 +39,7 @@ export const mensagemLembrete = (input: {
         : ` Pague os juros de ${brl(input.juros)} ou pague o valor integral de ${brl(total)} e fique livre.`;
     msg = `Olá, ${primeiro}! Sua cobrança venceu em ${dataBR(input.vencimento)} e está atrasada há ${n} dia${n > 1 ? "s" : ""}.${fim}`;
   } else {
-    const quando = input.dias === 0 ? "vence hoje" : `vence daqui a dois dias (${dataBR(input.vencimento)})`;
+    const quando = input.dias === 0 ? "vence hoje" : input.dias === 1 ? `vence amanhã (${dataBR(input.vencimento)})` : `vence daqui a ${input.dias} dias (${dataBR(input.vencimento)})`;
     msg = `Olá, ${primeiro}! Sua cobrança ${quando}. Pague os juros de ${brl(input.juros)} ou pague o valor integral de ${brl(total)} e fique livre.`;
   }
   if (input.pix) msg += `\n\nPix copia e cola:\n${input.pix}`;

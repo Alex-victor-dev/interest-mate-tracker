@@ -345,6 +345,9 @@ export type Database = {
       }
       clientes: {
         Row: {
+          antecipacao_ativa: boolean
+          antecipacao_desconto: number
+          antecipacao_dias: number
           cpf: string | null
           created_at: string
           id: string
@@ -356,6 +359,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          antecipacao_ativa?: boolean
+          antecipacao_desconto?: number
+          antecipacao_dias?: number
           cpf?: string | null
           created_at?: string
           id?: string
@@ -366,6 +372,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          antecipacao_ativa?: boolean
+          antecipacao_desconto?: number
+          antecipacao_dias?: number
           cpf?: string | null
           created_at?: string
           id?: string
@@ -382,6 +391,7 @@ export type Database = {
           created_at: string
           data_pagamento: string | null
           data_vencimento: string
+          desconto_antecipacao: number
           emprestimo_id: string
           id: string
           mes_referencia: string
@@ -398,6 +408,7 @@ export type Database = {
           created_at?: string
           data_pagamento?: string | null
           data_vencimento: string
+          desconto_antecipacao?: number
           emprestimo_id: string
           id?: string
           mes_referencia: string
@@ -413,6 +424,7 @@ export type Database = {
           created_at?: string
           data_pagamento?: string | null
           data_vencimento?: string
+          desconto_antecipacao?: number
           emprestimo_id?: string
           id?: string
           mes_referencia?: string
@@ -1263,6 +1275,16 @@ export type Database = {
       }
       recusar_comprovante: {
         Args: { _id: string; _motivo: string }
+        Returns: undefined
+      }
+      registrar_juros_com_antecipacao: {
+        Args: {
+          _aplicar_desconto?: boolean
+          _cobranca: string
+          _data: string
+          _ja_pago: number
+          _valor: number
+        }
         Returns: undefined
       }
       registrar_pagamento_partes: {
