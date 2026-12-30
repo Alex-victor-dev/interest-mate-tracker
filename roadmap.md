@@ -21,4 +21,6 @@
 
 - [x] Formalização sem GOV.BR: aceite pelo link, anexos por tipo (RG/CNH e endereço obrigatórios) e aprovação direta
 - [x] Anexar documentos na ficha do cliente
+- [x] Selfie com documento e localização obrigatória no link; distância automática até o endereço (limite 50 m)
+- [ ] Lançar empréstimo por promissória assinada: foto pela câmera, leitura automática e cálculo "500 para 600"
 - [ ] Conferir no navegador o novo link do cliente e o anexo na ficha (não exercitado com dados reais)

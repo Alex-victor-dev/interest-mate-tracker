@@ -32,7 +32,7 @@ describe("formalização", () => {
   });
 });
 
-import { anexosFaltando as _faltando, tipoDoAnexo as _tipo } from "./formalizacao";
+import { distanciaMetros as _dist, situacaoLocalizacao as _sit, anexosFaltando as _faltando, localizacaoPrecisa as _precisa, tipoDoAnexo as _tipo } from "./formalizacao";
 
 describe("anexos da formalização sem GOV.BR", () => {
   it("lê o tipo pelo nome do arquivo e trata anexos antigos como identificação", () => {
@@ -41,8 +41,22 @@ describe("anexos da formalização sem GOV.BR", () => {
     expect(_tipo("u/formalizacoes/f/anexo-1700000000000.png")).toBe("rg");
   });
   it("exige documento com foto e comprovante de endereço; CPF e outros são opcionais", () => {
-    expect(_faltando([])).toEqual(["rg", "endereco"]);
-    expect(_faltando(["rg", "cpf"])).toEqual(["endereco"]);
-    expect(_faltando(["endereco", "rg", "outro"])).toEqual([]);
+    expect(_faltando([])).toEqual(["rg", "selfie", "endereco"]);
+    expect(_tipo("u/formalizacoes/f/anexo-selfie-1.jpg")).toBe("selfie");
+    expect(_faltando(["rg", "cpf"])).toEqual(["selfie", "endereco"]);
+    expect(_faltando(["endereco", "rg", "outro"])).toEqual(["selfie"]);
+    expect(_faltando(["endereco", "rg", "selfie"])).toEqual([]);
+  });
+  it("só trata a localização como precisa até 50 metros de margem", () => {
+    expect(_precisa(50)).toBe(true);
+    expect(_precisa(50.1)).toBe(false);
+  });
+  it("marca perto até 50 m do endereço, distante acima e conferir sem endereço", () => {
+    expect(_sit(50)).toBe("perto");
+    expect(_sit(51)).toBe("distante");
+    expect(_sit(null)).toBe("conferir");
+    // 0,001 grau de latitude ≈ 111 m
+    expect(Math.round(_dist({ lat: -12.97, lng: -38.5 }, { lat: -12.971, lng: -38.5 }))).toBe(111);
+    expect(_dist({ lat: -12.97, lng: -38.5 }, { lat: -12.97, lng: -38.5 })).toBe(0);
   });
 });

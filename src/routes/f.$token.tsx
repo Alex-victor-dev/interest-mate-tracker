@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, ExternalLink, FileText, Loader2, Upload } from "lucide-react";
+import { CheckCircle2, ExternalLink, FileText, Loader2, MapPin, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { divergencias, lerDocumento, type DadosDocumento } from "@/lib/documentoIdentidade";
-import { TIPOS_ANEXO, anexosFaltando, cpfValido, rgValido, telefoneValido, validarCliente, type DadosCliente, type TipoAnexo } from "@/lib/formalizacao";
+import { ANEXOS_OBRIGATORIOS, TIPOS_ANEXO, anexosFaltando, cpfValido, rgValido, telefoneValido, validarCliente, type DadosCliente, type TipoAnexo } from "@/lib/formalizacao";
 import {
   aceitarProposta,
   enviarAnexo,
@@ -63,6 +63,23 @@ function PaginaCliente() {
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aceite, setAceite] = useState(false);
+  const [local, setLocal] = useState<{ lat: number; lng: number; precisao: number } | null>(null);
+  const pedirLocal = () => {
+    if (!("geolocation" in navigator)) return setMsg({ tipo: "erro", texto: "Este aparelho não informa a localização. Abra o link pelo celular." });
+    setOcupado("local");
+    setMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocal({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy });
+        setOcupado(null);
+      },
+      (e) => {
+        setOcupado(null);
+        setMsg({ tipo: "erro", texto: e.code === e.PERMISSION_DENIED ? "Você precisa permitir a localização para concluir. Libere nas permissões do navegador e toque de novo." : "Não conseguimos obter sua localização. Ligue o GPS e tente de novo." });
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
   const [salvoEm, setSalvoEm] = useState<string | null>(null);
   const [doc, setDoc] = useState<DadosDocumento | null>(null);
   const [lendo, setLendo] = useState<string | null>(null);
@@ -230,19 +247,20 @@ function PaginaCliente() {
           <div className="space-y-2">
             {(Object.keys(TIPOS_ANEXO) as TipoAnexo[]).map((t) => {
               const qtd = d.anexos.filter((x) => x === t).length;
-              const obrig = t === "rg" || t === "endereco";
+              const obrig = ANEXOS_OBRIGATORIOS.includes(t);
               return (
                 <label key={t} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-xs ${qtd ? "border-success/40 bg-success/5" : "border-dashed border-border"} ${ocupado ? "pointer-events-none opacity-60" : ""}`}>
                   {ocupado === `anexo-${t}` ? <Loader2 className="size-4 shrink-0 animate-spin" /> : qtd ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <Upload className="size-4 shrink-0 text-muted-foreground" />}
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{TIPOS_ANEXO[t]}{obrig ? " *" : ""}</span>
                     <span className="block text-[10px] text-muted-foreground">
-                      {ocupado === `anexo-${t}` ? (lendo ?? "Enviando…") : qtd ? `${qtd} enviado(s) · toque para enviar outro (ex.: verso)` : obrig ? "Obrigatório · toque para anexar" : "Opcional · toque para anexar"}
+                      {ocupado === `anexo-${t}` ? (lendo ?? "Enviando…") : qtd ? `${qtd} enviado(s) · toque para enviar outro (ex.: verso)` : t === "selfie" ? "Obrigatório · tire uma selfie com o documento aberto ao lado do rosto" : obrig ? "Obrigatório · toque para anexar" : "Opcional · toque para anexar"}
                     </span>
                   </span>
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    accept={t === "selfie" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"}
+                    {...(t === "selfie" ? { capture: "user" as const } : {})}
                     className="hidden"
                     onChange={(e) => {
                       const arq = e.target.files?.[0];
@@ -307,15 +325,28 @@ function PaginaCliente() {
             {faltaAnexo.length > 0 && (
               <p className="mb-2 rounded-lg bg-warning/10 p-2 text-[11px] text-warning">Falta anexar: {faltaAnexo.map((t) => TIPOS_ANEXO[t]).join(" e ")}.</p>
             )}
+            <button
+              type="button"
+              disabled={!!ocupado}
+              onClick={pedirLocal}
+              className={`mb-1 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50 ${local ? "border-success/40 bg-success/5 text-success" : "border-primary text-primary"}`}
+            >
+              {ocupado === "local" ? <Loader2 className="size-4 animate-spin" /> : local ? <CheckCircle2 className="size-4" /> : <MapPin className="size-4" />}
+              {local ? `Localização registrada (margem de ${Math.round(local.precisao)} m)` : "Compartilhar minha localização atual"}
+            </button>
+            <p className="mb-3 text-[10px] text-muted-foreground">
+              Obrigatório: faça isso estando no endereço do comprovante. O credor confere se a localização bate com o endereço informado.
+            </p>
             <label className="mb-3 flex items-start gap-2 text-xs">
               <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-0.5" />
               Li a promissória, confirmo que meus dados e documentos são verdadeiros e aceito as condições.
             </label>
             <button
-              disabled={!aceite || !!ocupado || faltaAnexo.length > 0}
+              disabled={!aceite || !local || !!ocupado || faltaAnexo.length > 0}
               onClick={() =>
                 acao("aceite", async () => {
-                  await aceitar({ data: { token, aceite: true } });
+                  if (!local) throw new Error("Compartilhe sua localização atual antes.");
+                  await aceitar({ data: { token, aceite: true, local } });
                   await carregar();
                 })
               }
@@ -324,7 +355,7 @@ function PaginaCliente() {
               {ocupado === "aceite" ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
               Aceitar e enviar ao credor
             </button>
-            <p className="mt-2 text-[10px] text-muted-foreground">Seu aceite fica registrado com data, hora e endereço de acesso.</p>
+            <p className="mt-2 text-[10px] text-muted-foreground">Seu aceite fica registrado com data, hora, localização e endereço de acesso.</p>
           </Cartao>
         )}
 

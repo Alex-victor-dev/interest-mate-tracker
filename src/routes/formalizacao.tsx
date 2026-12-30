@@ -22,6 +22,12 @@ import {
   type StatusFormalizacao,
   TIPOS_ANEXO,
   tipoDoAnexo,
+  LIMITE_LOCALIZACAO_M,
+  localizacaoPrecisa,
+  mapaDoEndereco,
+  mapaDoPonto,
+  situacaoLocalizacao,
+  type Localizacao,
 } from "@/lib/formalizacao";
 import { rotuloBaseJuros, textoBaseJuros, type BaseJuros } from "@/lib/baseJuros";
 import { criarFormalizacao, renovarLink } from "@/lib/formalizacao.functions";
@@ -54,7 +60,7 @@ const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 const listar = async () => {
   const { data, error } = await supabase
     .from("formalizacoes")
-    .select("id, status, expira_em, valor_principal, taxa_juros_mensal, data_inicio, data_vencimento, dia_vencimento, condicoes, base_juros, credor, cliente, anexos, pdf_gerado, pdf_cliente_assinado, pdf_final, motivo_rejeicao, emprestimo_id, created_at")
+    .select("id, status, expira_em, valor_principal, taxa_juros_mensal, data_inicio, data_vencimento, dia_vencimento, condicoes, base_juros, credor, cliente, anexos, localizacao, pdf_gerado, pdf_cliente_assinado, pdf_final, motivo_rejeicao, emprestimo_id, created_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
@@ -338,6 +344,8 @@ function Detalhe({ f, efetivo, onFechar, onLink }: { f: F; efetivo: StatusFormal
   const renovar = useServerFn(renovarLink);
   const [ocupado, setOcupado] = useState(false);
   const c = f.cliente as Partial<DadosCliente>;
+  const loc = f.localizacao as Localizacao | null;
+  const sit = situacaoLocalizacao(loc?.distancia);
   const eventos = useQuery({
     queryKey: ["eventos", f.id],
     queryFn: async () => (await supabase.from("formalizacao_eventos").select("*").eq("formalizacao_id", f.id).order("created_at")).data ?? [],
@@ -397,12 +405,35 @@ function Detalhe({ f, efetivo, onFechar, onLink }: { f: F; efetivo: StatusFormal
         {f.pdf_cliente_assinado && <Arq r="Assinada pelo cliente" onClick={() => abrir(f.pdf_cliente_assinado!)} />}
         {f.pdf_final && <Arq r="Documento final (duas assinaturas)" onClick={() => abrir(f.pdf_final!)} />}
       </div>
+      {loc ? (
+        <div className="space-y-1 rounded-lg bg-muted p-2 text-[11px]">
+          <p>
+            <b>Localização no aceite</b> · {new Date(loc.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · margem de {Math.round(loc.precisao)} m
+          </p>
+          <p className={`font-semibold ${sit === "perto" ? "text-success" : sit === "distante" ? "text-destructive" : "text-warning"}`}>
+            {sit === "perto"
+              ? `Perto do endereço · ${loc.distancia} m`
+              : sit === "distante"
+                ? `Distante — conferir · ${Number(loc.distancia) >= 1000 ? `${(Number(loc.distancia) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km` : `${loc.distancia} m`} do endereço`
+                : "Endereço não localizado no mapa — confira pelos links abaixo"}
+          </p>
+          {!localizacaoPrecisa(loc.precisao) && (
+            <p className="text-warning">Leitura imprecisa: a margem passa do limite de {LIMITE_LOCALIZACAO_M} m. Confira com cuidado ou peça um novo envio.</p>
+          )}
+          <p className="flex flex-wrap gap-x-3 gap-y-1 font-semibold text-primary">
+            <a href={mapaDoPonto(loc)} target="_blank" rel="noreferrer">Abrir onde o cliente estava</a>
+            {c.endereco && <a href={mapaDoEndereco(c.endereco, c.cep ?? "")} target="_blank" rel="noreferrer">Abrir o endereço informado</a>}
+          </p>
+        </div>
+      ) : (
+        !!f.anexos.length && <p className="text-[11px] text-muted-foreground">Sem localização registrada (proposta anterior a essa exigência).</p>
+      )}
       {f.motivo_rejeicao && <p className="text-[11px] text-destructive">Motivo: {f.motivo_rejeicao}</p>}
 
       {(efetivo === "AGUARDANDO_REVISAO_ADMINISTRADOR" || efetivo === "AGUARDANDO_ASSINATURA_CREDOR") && (
         <>
           <p className="text-[11px] text-muted-foreground">
-            Abra os anexos acima e confira se o documento com foto, o CPF e o comprovante de endereço são mesmo deste cliente. Ao aprovar, o empréstimo é cadastrado.
+            Abra os anexos e confira se o rosto da foto com o documento é o mesmo do RG/CNH, e se a localização do aceite bate com o comprovante de endereço (até 50 m). Ao aprovar, o empréstimo é cadastrado.
           </p>
           <button disabled={ocupado} onClick={() => exec(async () => {
             const de = ["AGUARDANDO_REVISAO_ADMINISTRADOR", "AGUARDANDO_ASSINATURA_CREDOR"];

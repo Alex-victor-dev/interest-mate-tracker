@@ -8,6 +8,7 @@ import {
   TIPOS_ANEXO,
   anexosFaltando,
   cpfValido,
+  distanciaMetros,
   cpfVinculadoConfere,
   soDig,
   statusEfetivo,
@@ -19,7 +20,7 @@ import {
 } from "./formalizacao";
 import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
 import { mesAtual, somaMeses } from "./finance";
-import { gerarPdfPromissoria, novoToken, sha256 } from "./formalizacao.server";
+import { gerarPdfPromissoria, localizarEndereco, novoToken, sha256 } from "./formalizacao.server";
 
 const BUCKET = "documentos";
 const MAX = 15 * 1024 * 1024;
@@ -162,7 +163,7 @@ export const enviarAnexo = createServerFn({ method: "POST" })
     if (!(d instanceof FormData)) throw new Error("Envio inválido.");
     const token = d.get("token"), arquivo = d.get("arquivo");
     if (typeof token !== "string" || !(arquivo instanceof File)) throw new Error("Envio inválido.");
-    const tipo = z.enum(["rg", "cpf", "endereco", "outro"]).catch("rg").parse(d.get("tipo"));
+    const tipo = z.enum(["rg", "selfie", "cpf", "endereco", "outro"]).catch("rg").parse(d.get("tipo"));
     return { token, arquivo, tipo };
   })
   .handler(async ({ data }) => {
@@ -171,7 +172,8 @@ export const enviarAnexo = createServerFn({ method: "POST" })
     const { arquivo, tipo } = data;
     if (arquivo.size > MAX) throw new Error("Arquivo maior que 15 MB.");
     if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(arquivo.type)) throw new Error("Envie foto (JPG/PNG) ou PDF.");
-    if (f.anexos.length >= 8) throw new Error("Limite de 8 anexos.");
+    if (tipo === "selfie" && arquivo.type === "application/pdf") throw new Error("A foto com o documento precisa ser uma foto (JPG/PNG).");
+    if (f.anexos.length >= 10) throw new Error("Limite de 10 anexos.");
     const ext = arquivo.type === "application/pdf" ? "pdf" : arquivo.type.split("/")[1];
     const caminho = `${f.user_id}/formalizacoes/${f.id}/anexo-${tipo}-${Date.now()}.${ext}`;
     const { error } = await db.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type });
@@ -226,21 +228,32 @@ export const gerarPromissoria = createServerFn({ method: "POST" })
 
 /** Cliente: confere a promissória e aceita pelo link (sem assinatura externa). */
 export const aceitarProposta = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string(), aceite: z.literal(true) }).parse(d))
+  .inputValidator((d) => z
+      .object({
+        token: z.string(),
+        aceite: z.literal(true),
+        local: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), precisao: z.number().min(0).max(1_000_000) }),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const { db, f } = await carregar(data.token);
     exigirEtapaCliente(f);
     if (f.status !== "AGUARDANDO_ASSINATURA_CLIENTE" || !f.pdf_gerado) throw new Error("Gere a promissória antes.");
     const falta = anexosFaltando(f.anexos.map(tipoDoAnexo));
     if (falta.length) throw new Error(`Falta anexar: ${falta.map((t) => TIPOS_ANEXO[t]).join(" e ")}.`);
+    // Só o endereço e o CEP vão ao serviço de mapas; se ele não achar, o credor confere no mapa.
+    const cli = f.cliente as Partial<DadosCliente>;
+    const ponto = await localizarEndereco(cli.endereco ?? "", cli.cep ?? "");
+    const distancia = ponto ? Math.round(distanciaMetros(data.local, ponto)) : null;
     const { data: ok, error } = await db
       .from("formalizacoes")
-      .update({ status: "AGUARDANDO_REVISAO_ADMINISTRADOR" })
+      .update({ status: "AGUARDANDO_REVISAO_ADMINISTRADOR", localizacao: { ...data.local, em: new Date().toISOString(), distancia } })
       .eq("id", f.id)
       .eq("status", "AGUARDANDO_ASSINATURA_CLIENTE")
       .select("id");
     if (error || !ok?.length) throw new Error("Não foi possível confirmar. Tente de novo.");
-    await evento(db, f, "ACEITE_CLIENTE", "Cliente conferiu a promissória, anexou os documentos e aceitou os termos pelo link");
+    await evento(db, f, "ACEITE_CLIENTE", `Cliente conferiu a promissória, anexou os documentos, compartilhou a localização (margem de ${Math.round(data.local.precisao)} m) e aceitou os termos pelo link`);
     return { ok: true };
   });
 

@@ -246,6 +246,13 @@
       "when": 1798628155524,
       "tag": "0034_formalizacao_sem_govbr",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798632289645,
+      "tag": "0035_formalizacao_selfie_localizacao",
+      "breakpoints": true
     }
   ]
 }

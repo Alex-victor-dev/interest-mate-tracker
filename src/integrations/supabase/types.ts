@@ -810,6 +810,7 @@ export type Database = {
           expira_em: string
           id: string
           local_emissao: string | null
+          localizacao: Json | null
           motivo_rejeicao: string | null
           pdf_cliente_assinado: string | null
           pdf_final: string | null
@@ -838,6 +839,7 @@ export type Database = {
           expira_em: string
           id?: string
           local_emissao?: string | null
+          localizacao?: Json | null
           motivo_rejeicao?: string | null
           pdf_cliente_assinado?: string | null
           pdf_final?: string | null
@@ -865,6 +867,7 @@ export type Database = {
           expira_em?: string
           id?: string
           local_emissao?: string | null
+          localizacao?: Json | null
           motivo_rejeicao?: string | null
           pdf_cliente_assinado?: string | null
           pdf_final?: string | null

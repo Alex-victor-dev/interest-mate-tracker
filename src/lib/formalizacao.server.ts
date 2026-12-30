@@ -164,3 +164,21 @@ export async function gerarPdfPromissoria(d: DadosPdf) {
   );
   return pdf.save();
 }
+
+/** Ponto do endereço no mapa (OpenStreetMap). Envia só endereço e CEP; null se não achar ou falhar. */
+export async function localizarEndereco(endereco: string, cep: string): Promise<{ lat: number; lng: number } | null> {
+  const q = `${endereco} ${cep}`.trim();
+  if (q.length < 8) return null;
+  try {
+    const r = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`,
+      { headers: { "User-Agent": "JurosEmDia/1.0 (formalizacao)", "Accept-Language": "pt-BR" }, signal: AbortSignal.timeout(6000) },
+    );
+    if (!r.ok) return null;
+    const [p] = (await r.json()) as { lat?: string; lon?: string }[];
+    const lat = Number(p?.lat), lng = Number(p?.lon);
+    return Number.isFinite(lat) && Number.isFinite(lng) && p?.lat ? { lat, lng } : null;
+  } catch {
+    return null;
+  }
+}

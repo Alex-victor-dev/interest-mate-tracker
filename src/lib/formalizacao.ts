@@ -24,16 +24,41 @@ export const rotuloFormalizacao: Record<StatusFormalizacao, string> = {
 /** Documentos que o cliente anexa no link (o tipo fica no nome do arquivo). */
 export const TIPOS_ANEXO = {
   rg: "RG ou CNH (documento com foto)",
+  selfie: "Foto sua segurando o documento ao lado do rosto",
   cpf: "CPF",
   endereco: "Comprovante de endereço",
   outro: "Outro documento",
 } as const;
 export type TipoAnexo = keyof typeof TIPOS_ANEXO;
-export const ANEXOS_OBRIGATORIOS: TipoAnexo[] = ["rg", "endereco"];
+export const ANEXOS_OBRIGATORIOS: TipoAnexo[] = ["rg", "selfie", "endereco"];
 /** Anexos antigos (sem tipo no nome) eram sempre documento de identificação. */
 export const tipoDoAnexo = (caminho: string): TipoAnexo =>
-  (caminho.match(/anexo-(rg|cpf|endereco|outro)-/)?.[1] as TipoAnexo | undefined) ?? "rg";
+  (caminho.match(/anexo-(rg|selfie|cpf|endereco|outro)-/)?.[1] as TipoAnexo | undefined) ?? "rg";
 export const anexosFaltando = (tipos: TipoAnexo[]) => ANEXOS_OBRIGATORIOS.filter((t) => !tipos.includes(t));
+
+/** Localização do cliente no aceite; precisa bater com o comprovante de endereço. */
+export type Localizacao = {
+  lat: number; lng: number; precisao: number; em: string;
+  /** Distância em metros até o endereço informado; null quando o endereço não foi achado no mapa. */
+  distancia?: number | null;
+};
+export const LIMITE_LOCALIZACAO_M = 50;
+/** Leitura confiável para o limite de 50 m: a margem de erro do aparelho não pode passar dele. */
+export const localizacaoPrecisa = (precisao: number) => precisao <= LIMITE_LOCALIZACAO_M;
+type Ponto = { lat: number; lng: number };
+/** Distância em linha reta entre dois pontos, em metros. */
+export function distanciaMetros(a: Ponto, b: Ponto) {
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+/** Até 50 m do endereço = perto; acima = distante; sem endereço achado = conferir no mapa. */
+export const situacaoLocalizacao = (distancia: number | null | undefined) =>
+  distancia == null ? "conferir" : distancia <= LIMITE_LOCALIZACAO_M ? "perto" : "distante";
+export const mapaDoPonto = (l: Pick<Localizacao, "lat" | "lng">) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
+export const mapaDoEndereco = (endereco: string, cep: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${endereco} ${cep}`.trim())}`;
 
 /** Etapas em que o cliente ainda pode mexer no link. */
 export const ETAPAS_CLIENTE: StatusFormalizacao[] = [
