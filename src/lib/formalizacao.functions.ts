@@ -5,10 +5,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ETAPAS_CLIENTE,
+  TIPOS_ANEXO,
+  anexosFaltando,
   cpfValido,
   cpfVinculadoConfere,
   soDig,
   statusEfetivo,
+  tipoDoAnexo,
   validarCliente,
   type DadosCliente,
   type DadosCredor,
@@ -16,7 +19,7 @@ import {
 } from "./formalizacao";
 import { jurosDoPeriodo, saldoDevedor, type BaseJuros } from "./baseJuros";
 import { mesAtual, somaMeses } from "./finance";
-import { gerarPdfPromissoria, novoToken, pareceAssinado, sha256 } from "./formalizacao.server";
+import { gerarPdfPromissoria, novoToken, sha256 } from "./formalizacao.server";
 
 const BUCKET = "documentos";
 const MAX = 15 * 1024 * 1024;
@@ -111,7 +114,7 @@ export const obterFormalizacaoPublica = createServerFn({ method: "POST" })
       cliente: (ETAPAS_CLIENTE.includes(status) ? f.cliente : {}) as Partial<DadosCliente>,
       clienteVinculado: !!f.cliente_id,
       cpfFixo: !!f.cliente_id && cpfValido((f.cliente as Partial<DadosCliente>).cpf ?? ""),
-      anexos: f.anexos.length,
+      anexos: f.anexos.map(tipoDoAnexo),
       pdfUrl,
     };
   });
@@ -159,22 +162,24 @@ export const enviarAnexo = createServerFn({ method: "POST" })
     if (!(d instanceof FormData)) throw new Error("Envio inválido.");
     const token = d.get("token"), arquivo = d.get("arquivo");
     if (typeof token !== "string" || !(arquivo instanceof File)) throw new Error("Envio inválido.");
-    return { token, arquivo };
+    const tipo = z.enum(["rg", "cpf", "endereco", "outro"]).catch("rg").parse(d.get("tipo"));
+    return { token, arquivo, tipo };
   })
   .handler(async ({ data }) => {
     const { db, f } = await carregar(data.token);
     exigirEtapaCliente(f);
-    const { arquivo } = data;
+    const { arquivo, tipo } = data;
     if (arquivo.size > MAX) throw new Error("Arquivo maior que 15 MB.");
     if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(arquivo.type)) throw new Error("Envie foto (JPG/PNG) ou PDF.");
-    if (f.anexos.length >= 4) throw new Error("Limite de 4 anexos.");
+    if (f.anexos.length >= 8) throw new Error("Limite de 8 anexos.");
     const ext = arquivo.type === "application/pdf" ? "pdf" : arquivo.type.split("/")[1];
-    const caminho = `${f.user_id}/formalizacoes/${f.id}/anexo-${Date.now()}.${ext}`;
+    const caminho = `${f.user_id}/formalizacoes/${f.id}/anexo-${tipo}-${Date.now()}.${ext}`;
     const { error } = await db.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type });
     if (error) throw new Error("Falha ao enviar o anexo.");
-    await db.from("formalizacoes").update({ anexos: [...f.anexos, caminho] }).eq("id", f.id);
-    await evento(db, f, "ANEXO", "Cliente anexou documento de identificação");
-    return { total: f.anexos.length + 1 };
+    const anexos = [...f.anexos, caminho];
+    await db.from("formalizacoes").update({ anexos }).eq("id", f.id);
+    await evento(db, f, "ANEXO", `Cliente anexou: ${TIPOS_ANEXO[tipo]}`);
+    return { anexos: anexos.map(tipoDoAnexo) };
   });
 
 export const gerarPromissoria = createServerFn({ method: "POST" })
@@ -219,30 +224,23 @@ export const gerarPromissoria = createServerFn({ method: "POST" })
     return { pdfUrl: u?.signedUrl ?? null };
   });
 
-export const enviarAssinadoCliente = createServerFn({ method: "POST" })
-  .inputValidator((d) => {
-    if (!(d instanceof FormData)) throw new Error("Envio inválido.");
-    const token = d.get("token"), arquivo = d.get("arquivo"), aceite = d.get("aceite");
-    if (typeof token !== "string" || !(arquivo instanceof File)) throw new Error("Envio inválido.");
-    if (aceite !== "sim") throw new Error("É preciso aceitar os termos.");
-    return { token, arquivo };
-  })
+/** Cliente: confere a promissória e aceita pelo link (sem assinatura externa). */
+export const aceitarProposta = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ token: z.string(), aceite: z.literal(true) }).parse(d))
   .handler(async ({ data }) => {
     const { db, f } = await carregar(data.token);
     exigirEtapaCliente(f);
     if (f.status !== "AGUARDANDO_ASSINATURA_CLIENTE" || !f.pdf_gerado) throw new Error("Gere a promissória antes.");
-    if (data.arquivo.size > MAX || data.arquivo.type !== "application/pdf") throw new Error("Envie o PDF assinado (até 15 MB).");
-    const bytes = new Uint8Array(await data.arquivo.arrayBuffer());
-    if (!pareceAssinado(bytes))
-      throw new Error("Não encontramos assinatura digital neste PDF. Assine pelo GOV.BR e envie o arquivo baixado de lá.");
-    const caminho = `${f.user_id}/formalizacoes/${f.id}/assinado-cliente-${Date.now()}.pdf`;
-    const { error } = await db.storage.from(BUCKET).upload(caminho, bytes, { contentType: "application/pdf" });
-    if (error) throw new Error("Falha ao enviar.");
-    await db
+    const falta = anexosFaltando(f.anexos.map(tipoDoAnexo));
+    if (falta.length) throw new Error(`Falta anexar: ${falta.map((t) => TIPOS_ANEXO[t]).join(" e ")}.`);
+    const { data: ok, error } = await db
       .from("formalizacoes")
-      .update({ pdf_cliente_assinado: caminho, status: "AGUARDANDO_REVISAO_ADMINISTRADOR" })
-      .eq("id", f.id);
-    await evento(db, f, "ASSINADO_CLIENTE", "Cliente aceitou os termos e enviou o PDF assinado no GOV.BR");
+      .update({ status: "AGUARDANDO_REVISAO_ADMINISTRADOR" })
+      .eq("id", f.id)
+      .eq("status", "AGUARDANDO_ASSINATURA_CLIENTE")
+      .select("id");
+    if (error || !ok?.length) throw new Error("Não foi possível confirmar. Tente de novo.");
+    await evento(db, f, "ACEITE_CLIENTE", "Cliente conferiu a promissória, anexou os documentos e aceitou os termos pelo link");
     return { ok: true };
   });
 
@@ -324,28 +322,4 @@ export const renovarLink = createServerFn({ method: "POST" })
     if (error) throw new Error("Falha ao renovar.");
     await supabase.from("formalizacao_eventos").insert({ formalizacao_id: data.id, user_id: userId, tipo: "LINK_RENOVADO", descricao: "Novo link gerado (o anterior deixou de funcionar)", ator: "credor" });
     return { token };
-  });
-
-/** Credor: envia o PDF com as duas assinaturas e conclui. */
-export const enviarAssinadoCredor = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => {
-    if (!(d instanceof FormData)) throw new Error("Envio inválido.");
-    const id = d.get("id"), arquivo = d.get("arquivo");
-    if (typeof id !== "string" || !(arquivo instanceof File)) throw new Error("Envio inválido.");
-    return { id, arquivo };
-  })
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: f } = await supabase.from("formalizacoes").select("id, status").eq("id", data.id).maybeSingle();
-    if (!f || f.status !== "AGUARDANDO_ASSINATURA_CREDOR") throw new Error("Aprove a formalização antes de assinar.");
-    if (data.arquivo.size > MAX || data.arquivo.type !== "application/pdf") throw new Error("Envie o PDF assinado (até 15 MB).");
-    const bytes = new Uint8Array(await data.arquivo.arrayBuffer());
-    if (!pareceAssinado(bytes)) throw new Error("Não encontramos assinatura digital neste PDF.");
-    const caminho = `${userId}/formalizacoes/${f.id}/final-${Date.now()}.pdf`;
-    const { error } = await supabase.storage.from(BUCKET).upload(caminho, bytes, { contentType: "application/pdf" });
-    if (error) throw new Error("Falha ao enviar.");
-    await supabase.from("formalizacoes").update({ pdf_final: caminho, status: "CONCLUIDO" }).eq("id", f.id);
-    await supabase.from("formalizacao_eventos").insert({ formalizacao_id: f.id, user_id: userId, tipo: "ASSINADO_CREDOR", descricao: "Credor assinou no GOV.BR; documento final armazenado", ator: "credor" });
-    return { ok: true };
   });

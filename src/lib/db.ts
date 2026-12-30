@@ -333,7 +333,7 @@ export const quitarEmprestimo = async (input: {
 export type Documento = {
   id: string;
   cliente_id: string;
-  emprestimo_id: string;
+  emprestimo_id: string | null;
   nome_arquivo: string;
   caminho: string;
 };
@@ -346,6 +346,25 @@ export const listarDocumentos = async (): Promise<Documento[]> => {
   if (error) throw error;
   return (data ?? []) as Documento[];
 };
+
+/** Credor anexa um documento (RG, CPF, comprovante de endereço...) direto na ficha do cliente. */
+export async function anexarDocumentoCliente(clienteId: string, rotulo: string, arquivo: File) {
+  if (arquivo.size > 15 * 1024 * 1024) throw new Error("Arquivo maior que 15 MB.");
+  if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(arquivo.type)) throw new Error("Envie foto (JPG/PNG) ou PDF.");
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Sessão expirada");
+  const ext = arquivo.type === "application/pdf" ? "pdf" : arquivo.type.split("/")[1];
+  const caminho = `${u.user.id}/clientes/${clienteId}/${Date.now()}.${ext}`;
+  const up = await supabase.storage.from("documentos").upload(caminho, arquivo, { contentType: arquivo.type });
+  if (up.error) throw new Error("Falha ao enviar o arquivo.");
+  const { error } = await supabase
+    .from("documentos")
+    .insert({ user_id: u.user.id, cliente_id: clienteId, nome_arquivo: `${rotulo} · ${new Date().toLocaleDateString("pt-BR")}.${ext}`, caminho });
+  if (error) {
+    await supabase.storage.from("documentos").remove([caminho]);
+    throw new Error("Não foi possível salvar o documento.");
+  }
+}
 
 /** Link temporário (1h) para abrir o PDF guardado no armazenamento privado. */
 export const urlDocumento = async (caminho: string) => {

@@ -31,3 +31,18 @@ describe("formalização", () => {
     ).toBeNull();
   });
 });
+
+import { anexosFaltando as _faltando, tipoDoAnexo as _tipo } from "./formalizacao";
+
+describe("anexos da formalização sem GOV.BR", () => {
+  it("lê o tipo pelo nome do arquivo e trata anexos antigos como identificação", () => {
+    expect(_tipo("u/formalizacoes/f/anexo-endereco-1.jpg")).toBe("endereco");
+    expect(_tipo("u/formalizacoes/f/anexo-cpf-1.pdf")).toBe("cpf");
+    expect(_tipo("u/formalizacoes/f/anexo-1700000000000.png")).toBe("rg");
+  });
+  it("exige documento com foto e comprovante de endereço; CPF e outros são opcionais", () => {
+    expect(_faltando([])).toEqual(["rg", "endereco"]);
+    expect(_faltando(["rg", "cpf"])).toEqual(["endereco"]);
+    expect(_faltando(["endereco", "rg", "outro"])).toEqual([]);
+  });
+});

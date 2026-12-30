@@ -8,7 +8,7 @@ const recursos = [
 ];
 const passos = [
   "Crie sua conta e cadastre seus clientes.",
-  "Registre empréstimos ou envie uma proposta para o cliente assinar pelo GOV.BR.",
+  "Registre empréstimos ou envie uma proposta para o cliente conferir, anexar os documentos e aceitar pelo link.",
   "Acompanhe juros, vencimentos e pagamentos pelo painel.",
 ];
 

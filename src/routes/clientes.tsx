@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { AppShell, Carregando, StatusBadge } from "@/components/AppShell";
 import { useProtegido } from "@/hooks/useAuth";
 import { useClientes, useCobrancas, useDocumentos, useEmprestimos, useSincronizacao } from "@/hooks/useDados";
-import { excluirCliente, salvarCliente, urlDocumento } from "@/lib/db";
+import { anexarDocumentoCliente, excluirCliente, salvarCliente, urlDocumento } from "@/lib/db";
 import { brl, dataBR, jurosMensal, statusCobranca } from "@/lib/finance";
 
 export const Route = createFileRoute("/clientes")({
@@ -179,6 +179,7 @@ function ClientesPage() {
                         <FileText className="size-3.5" /> {d.nome_arquivo}
                       </button>
                     ))}
+                    <AnexarDocumento clienteId={c.id} />
                   </div>
                   <Link
                     to="/formalizacao"
@@ -258,5 +259,43 @@ function ClientesPage() {
         </Modal>
       )}
     </AppShell>
+  );
+}
+
+const TIPOS_DOC = ["RG ou CNH", "CPF", "Comprovante de endereço", "Comprovante de renda", "Outro documento"];
+
+function AnexarDocumento({ clienteId }: { clienteId: string }) {
+  const qc = useQueryClient();
+  const [tipo, setTipo] = useState(TIPOS_DOC[0] ?? "");
+  const [enviando, setEnviando] = useState(false);
+  return (
+    <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+      <select aria-label="Tipo de documento" value={tipo} onChange={(e) => setTipo(e.target.value)} className="h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-xs">
+        {TIPOS_DOC.map((t) => <option key={t}>{t}</option>)}
+      </select>
+      <label className={`flex h-10 cursor-pointer items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground ${enviando ? "pointer-events-none opacity-50" : ""}`}>
+        <Plus className="size-3.5" /> {enviando ? "Enviando…" : "Anexar"}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          className="hidden"
+          onChange={async (e) => {
+            const arq = e.target.files?.[0];
+            e.target.value = "";
+            if (!arq) return;
+            setEnviando(true);
+            try {
+              await anexarDocumentoCliente(clienteId, tipo, arq);
+              await qc.invalidateQueries({ queryKey: ["documentos"] });
+              toast.success("Documento anexado.");
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Não foi possível anexar.");
+            } finally {
+              setEnviando(false);
+            }
+          }}
+        />
+      </label>
+    </div>
   );
 }

@@ -18,3 +18,7 @@
 
 - [x] Primeira cobrança sempre no mês seguinte; corrigir dezembro do Erivelto
 - [x] Edição protegida de data e dia de vencimento; 178 testes e tela verificados
+
+- [x] Formalização sem GOV.BR: aceite pelo link, anexos por tipo (RG/CNH e endereço obrigatórios) e aprovação direta
+- [x] Anexar documentos na ficha do cliente
+- [ ] Conferir no navegador o novo link do cliente e o anexo na ficha (não exercitado com dados reais)

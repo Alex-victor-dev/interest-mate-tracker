@@ -12,14 +12,28 @@ export type StatusFormalizacao =
 export const rotuloFormalizacao: Record<StatusFormalizacao, string> = {
   LINK_GERADO: "Link gerado",
   AGUARDANDO_PREENCHIMENTO: "Aguardando preenchimento",
-  AGUARDANDO_ASSINATURA_CLIENTE: "Aguardando assinatura do cliente",
+  AGUARDANDO_ASSINATURA_CLIENTE: "Aguardando aceite do cliente",
   AGUARDANDO_REVISAO_ADMINISTRADOR: "Aguardando sua revisão",
-  AGUARDANDO_ASSINATURA_CREDOR: "Aguardando sua assinatura",
+  AGUARDANDO_ASSINATURA_CREDOR: "Aguardando sua aprovação",
   CONCLUIDO: "Concluído",
   REJEITADO: "Rejeitado",
   EXPIRADO: "Expirado",
   CANCELADO: "Cancelado",
 };
+
+/** Documentos que o cliente anexa no link (o tipo fica no nome do arquivo). */
+export const TIPOS_ANEXO = {
+  rg: "RG ou CNH (documento com foto)",
+  cpf: "CPF",
+  endereco: "Comprovante de endereço",
+  outro: "Outro documento",
+} as const;
+export type TipoAnexo = keyof typeof TIPOS_ANEXO;
+export const ANEXOS_OBRIGATORIOS: TipoAnexo[] = ["rg", "endereco"];
+/** Anexos antigos (sem tipo no nome) eram sempre documento de identificação. */
+export const tipoDoAnexo = (caminho: string): TipoAnexo =>
+  (caminho.match(/anexo-(rg|cpf|endereco|outro)-/)?.[1] as TipoAnexo | undefined) ?? "rg";
+export const anexosFaltando = (tipos: TipoAnexo[]) => ANEXOS_OBRIGATORIOS.filter((t) => !tipos.includes(t));
 
 /** Etapas em que o cliente ainda pode mexer no link. */
 export const ETAPAS_CLIENTE: StatusFormalizacao[] = [
@@ -150,6 +164,6 @@ export function valorPorExtenso(valor: number) {
 }
 
 export function linkWhatsApp(link: string, nomeCredor: string) {
-  const msg = `Olá! Aqui é ${nomeCredor}. Segue o link para você preencher seus dados e assinar a promissória do nosso empréstimo pelo GOV.BR: ${link}`;
+  const msg = `Olá! Aqui é ${nomeCredor}. Segue o link para você preencher seus dados, anexar seus documentos e confirmar a promissória do nosso empréstimo: ${link}`;
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }

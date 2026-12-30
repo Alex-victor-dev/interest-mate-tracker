@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, ExternalLink, Loader2, MessageCircle, Search, Upload } from "lucide-react";
+import { Copy, ExternalLink, Loader2, MessageCircle, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -20,9 +20,11 @@ import {
   statusEfetivo,
   type DadosCliente,
   type StatusFormalizacao,
+  TIPOS_ANEXO,
+  tipoDoAnexo,
 } from "@/lib/formalizacao";
 import { rotuloBaseJuros, textoBaseJuros, type BaseJuros } from "@/lib/baseJuros";
-import { criarFormalizacao, enviarAssinadoCredor, renovarLink } from "@/lib/formalizacao.functions";
+import { criarFormalizacao, renovarLink } from "@/lib/formalizacao.functions";
 import { chavePixValida, rotuloChavePix } from "@/lib/pix";
 
 export const Route = createFileRoute("/formalizacao")({
@@ -33,9 +35,9 @@ export const Route = createFileRoute("/formalizacao")({
   head: () => ({
     meta: [
       { title: "Formalização digital — Meu Controle de Empréstimos" },
-      { name: "description", content: "Crie propostas, envie o link ao cliente e acompanhe as assinaturas GOV.BR." },
+      { name: "description", content: "Crie propostas, envie o link ao cliente e aprove os documentos recebidos." },
       { property: "og:title", content: "Formalização digital — Meu Controle de Empréstimos" },
-      { property: "og:description", content: "Propostas, links para o cliente e assinaturas GOV.BR." },
+      { property: "og:description", content: "Propostas, links para o cliente e documentos recebidos." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -96,7 +98,7 @@ function FormalizacaoPage() {
   const sel = todas.find((f) => f.id === aberta);
 
   return (
-    <AppShell titulo="Formalização" subtitulo="Proposta, link para o cliente e assinaturas GOV.BR">
+    <AppShell titulo="Formalização" subtitulo="Proposta, link para o cliente e documentos">
       <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-card p-1 text-[11px] font-semibold">
         {([
           ["nova", "Nova"],
@@ -298,7 +300,7 @@ function NovaProposta({ cidade, clientes, clienteInicial, onCriada }: { cidade: 
         {base && num(v.valor) > 0 && num(v.taxa) >= 0 && (
           <p className="rounded-lg bg-muted p-2 text-[11px]">{textoBaseJuros(base, num(v.valor), num(v.taxa))}</p>
         )}
-        <p className="text-[11px] text-muted-foreground">Fica no contrato. Depois da assinatura, mudar exige nova formalização.</p>
+        <p className="text-[11px] text-muted-foreground">Fica no contrato. Depois do aceite do cliente, mudar exige nova formalização.</p>
       </fieldset>
       {campo("local", "Local de emissão")}
       <label className="block text-[11px] font-semibold text-muted-foreground">
@@ -334,7 +336,6 @@ function Detalhe({ f, efetivo, onFechar, onLink }: { f: F; efetivo: StatusFormal
   const qc = useQueryClient();
   const invalidarTudo = useInvalidarTudo();
   const renovar = useServerFn(renovarLink);
-  const enviarFinal = useServerFn(enviarAssinadoCredor);
   const [ocupado, setOcupado] = useState(false);
   const c = f.cliente as Partial<DadosCliente>;
   const eventos = useQuery({
@@ -391,46 +392,34 @@ function Detalhe({ f, efetivo, onFechar, onLink }: { f: F; efetivo: StatusFormal
         </div>
       )}
       <div className="space-y-1 text-xs">
-        {f.anexos.map((a, i) => <Arq key={a} r={`Documento de identificação ${i + 1}`} onClick={() => abrir(a)} />)}
-        {f.pdf_gerado && <Arq r="Promissória gerada (sem assinatura)" onClick={() => abrir(f.pdf_gerado!)} />}
+        {f.anexos.map((a, i) => <Arq key={a} r={`${TIPOS_ANEXO[tipoDoAnexo(a)]} · anexo ${i + 1}`} onClick={() => abrir(a)} />)}
+        {f.pdf_gerado && <Arq r="Promissória conferida pelo cliente" onClick={() => abrir(f.pdf_gerado!)} />}
         {f.pdf_cliente_assinado && <Arq r="Assinada pelo cliente" onClick={() => abrir(f.pdf_cliente_assinado!)} />}
         {f.pdf_final && <Arq r="Documento final (duas assinaturas)" onClick={() => abrir(f.pdf_final!)} />}
       </div>
       {f.motivo_rejeicao && <p className="text-[11px] text-destructive">Motivo: {f.motivo_rejeicao}</p>}
 
-      {efetivo === "AGUARDANDO_REVISAO_ADMINISTRADOR" && (
+      {(efetivo === "AGUARDANDO_REVISAO_ADMINISTRADOR" || efetivo === "AGUARDANDO_ASSINATURA_CREDOR") && (
         <>
           <p className="text-[11px] text-muted-foreground">
-            Confira a assinatura do cliente no{" "}
-            <a className="font-semibold text-primary underline" href="https://validar.iti.gov.br" target="_blank" rel="noreferrer">validador oficial</a>.
+            Abra os anexos acima e confira se o documento com foto, o CPF e o comprovante de endereço são mesmo deste cliente. Ao aprovar, o empréstimo é cadastrado.
           </p>
-          <button disabled={ocupado} onClick={() => mudar("AGUARDANDO_ASSINATURA_CREDOR", ["AGUARDANDO_REVISAO_ADMINISTRADOR"], "APROVADO", "Credor revisou e aprovou")} className={`${btn} bg-primary text-primary-foreground`}>Aprovar</button>
+          <button disabled={ocupado} onClick={() => exec(async () => {
+            const de = ["AGUARDANDO_REVISAO_ADMINISTRADOR", "AGUARDANDO_ASSINATURA_CREDOR"];
+            const { data: u } = await supabase.auth.getUser();
+            const { data, error } = await supabase.from("formalizacoes").update({ status: "CONCLUIDO" }).eq("id", f.id).in("status", de).select("id");
+            if (error || !data?.length) throw new Error("Não foi possível aprovar.");
+            await supabase.from("formalizacao_eventos").insert({ formalizacao_id: f.id, user_id: u.user!.id, tipo: "APROVADO", descricao: "Credor conferiu os documentos e aprovou", ator: "credor" });
+            const r = await supabase.rpc("efetivar_formalizacao", { _id: f.id });
+            if (r.error) throw new Error(r.error.message);
+            invalidarTudo();
+            toast.success("Aprovado. Empréstimo cadastrado em Empréstimos.");
+          })} className={`${btn} bg-primary text-primary-foreground`}>Aprovar e cadastrar empréstimo</button>
           <button disabled={ocupado} onClick={() => {
             const motivo = window.prompt("Motivo da rejeição:");
-            if (motivo) mudar("REJEITADO", ["AGUARDANDO_REVISAO_ADMINISTRADOR"], "REJEITADO", `Rejeitado: ${motivo}`, { motivo_rejeicao: motivo });
+            if (motivo) mudar("REJEITADO", ["AGUARDANDO_REVISAO_ADMINISTRADOR", "AGUARDANDO_ASSINATURA_CREDOR"], "REJEITADO", `Rejeitado: ${motivo}`, { motivo_rejeicao: motivo });
           }} className={`${btn} border border-destructive text-destructive`}>Rejeitar</button>
         </>
-      )}
-
-      {efetivo === "AGUARDANDO_ASSINATURA_CREDOR" && (
-        <div className="space-y-2 rounded-lg border border-border p-3 text-[11px] text-muted-foreground">
-          <p>1. Abra "Assinada pelo cliente" acima e baixe. 2. Assine no <a className="font-semibold text-primary underline" href="https://assinador.iti.br" target="_blank" rel="noreferrer">Assinador GOV.BR</a> no campo do credor. 3. Envie o arquivo final:</p>
-          <label className={`${btn} cursor-pointer bg-success text-success-foreground ${ocupado ? "pointer-events-none opacity-50" : ""}`}>
-            <Upload className="size-4" /> Enviar PDF com minha assinatura
-            <input type="file" accept="application/pdf" className="hidden" onChange={(e) => {
-              const arq = e.target.files?.[0];
-              e.target.value = "";
-              if (!arq) return;
-              exec(async () => {
-                const fd = new FormData();
-                fd.append("id", f.id);
-                fd.append("arquivo", arq);
-                await enviarFinal({ data: fd });
-                toast.success("Documento final armazenado.");
-              });
-            }} />
-          </label>
-        </div>
       )}
 
       {efetivo === "CONCLUIDO" && !f.emprestimo_id && (

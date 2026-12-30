@@ -138,7 +138,7 @@ export async function gerarPdfPromissoria(d: DadosPdf) {
 
   texto("DECLARAÇÃO", { bold: true, tam: 10, esp: 2 });
   texto(
-    "O emitente declara ter conferido seus dados pessoais e as condições acima, reconhecendo a obrigação de pagar a quantia indicada. Este título é assinado eletronicamente por ambas as partes por meio da assinatura avançada do GOV.BR (Lei 14.063/2020), verificável em validar.iti.gov.br.",
+    "O emitente declara ter conferido seus dados pessoais e as condições acima, reconhecendo a obrigação de pagar a quantia indicada. O emitente aceita este título eletronicamente, por link individual enviado pelo credor, com registro de data, hora e endereço de acesso, e apresenta seus documentos de identificação e comprovante de endereço.",
     { esp: 14 },
   );
 
@@ -155,8 +155,8 @@ export async function gerarPdfPromissoria(d: DadosPdf) {
   page.drawText(textoPdf(cl.nome).slice(0, 40), { x: M, y, size: 9, font: fonte });
   page.drawText(textoPdf(cr.nome).slice(0, 40), { x: M + L - col, y, size: 9, font: fonte });
   y -= 12;
-  page.drawText("Assinatura eletrônica GOV.BR", { x: M, y, size: 8, font: fonte, color: cinza });
-  page.drawText("Assinatura eletrônica GOV.BR", { x: M + L - col, y, size: 8, font: fonte, color: cinza });
+  page.drawText("Aceite eletrônico registrado", { x: M, y, size: 8, font: fonte, color: cinza });
+  page.drawText("Aprovação do credor registrada", { x: M + L - col, y, size: 8, font: fonte, color: cinza });
 
   const paginas = pdf.getPages();
   paginas.forEach((p, i) =>

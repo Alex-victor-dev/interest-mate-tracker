@@ -239,6 +239,13 @@
       "when": 1798627878922,
       "tag": "0033_editar_datas_emprestimo",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798628155524,
+      "tag": "0034_formalizacao_sem_govbr",
+      "breakpoints": true
     }
   ]
 }

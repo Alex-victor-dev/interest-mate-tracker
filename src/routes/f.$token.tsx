@@ -4,10 +4,10 @@ import { CheckCircle2, ExternalLink, FileText, Loader2, Upload } from "lucide-re
 import { useEffect, useRef, useState } from "react";
 
 import { divergencias, lerDocumento, type DadosDocumento } from "@/lib/documentoIdentidade";
-import { cpfValido, rgValido, telefoneValido, validarCliente, type DadosCliente } from "@/lib/formalizacao";
+import { TIPOS_ANEXO, anexosFaltando, cpfValido, rgValido, telefoneValido, validarCliente, type DadosCliente, type TipoAnexo } from "@/lib/formalizacao";
 import {
+  aceitarProposta,
   enviarAnexo,
-  enviarAssinadoCliente,
   gerarPromissoria,
   obterFormalizacaoPublica,
   salvarProgresso,
@@ -21,9 +21,9 @@ export const Route = createFileRoute("/f/$token")({
   head: () => ({
     meta: [
       { title: "Formalização do empréstimo — Meu Controle de Empréstimos" },
-      { name: "description", content: "Preencha seus dados e assine sua promissória pelo GOV.BR." },
+      { name: "description", content: "Preencha seus dados e anexe seus documentos e confirme sua promissória." },
       { property: "og:title", content: "Formalização do empréstimo" },
-      { property: "og:description", content: "Preencha seus dados e assine sua promissória pelo GOV.BR." },
+      { property: "og:description", content: "Preencha seus dados e anexe seus documentos e confirme sua promissória." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
@@ -55,7 +55,7 @@ function PaginaCliente() {
   const salvar = useServerFn(salvarProgresso);
   const gerar = useServerFn(gerarPromissoria);
   const anexar = useServerFn(enviarAnexo);
-  const enviarAssinado = useServerFn(enviarAssinadoCliente);
+  const aceitar = useServerFn(aceitarProposta);
 
   const [d, setD] = useState<Dados | null>(null);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
@@ -138,12 +138,13 @@ function PaginaCliente() {
     return (
       <Tela
         ok
-        titulo="Assinatura recebida!"
-        texto="Sua promissória assinada foi enviada. Agora o credor vai conferir e assinar. Você não precisa fazer mais nada."
+        titulo="Tudo certo, recebemos!"
+        texto="Seus dados, documentos e o aceite da promissória foram enviados. Agora o credor vai conferir e aprovar. Você não precisa fazer mais nada."
       />
     );
 
   const erroForm = validarCliente(cliente);
+  const faltaAnexo = anexosFaltando(d.anexos);
   const campoInvalido = (k: keyof DadosCliente) =>
     !!cliente[k] && ((k === "cpf" && !cpfValido(cliente.cpf)) || (k === "telefone" && !telefoneValido(cliente.telefone)) || (k === "rg" && !rgValido(cliente.rg)));
   const avisosDoc = doc?.pareceDocumento ? divergencias(doc, cliente) : [];
@@ -181,7 +182,7 @@ function PaginaCliente() {
           {d.baseJuros && <p className="mt-3 rounded-lg bg-muted p-2 text-[11px]">{textoBaseJuros(d.baseJuros, d.valor, d.taxa)}</p>}
           {d.condicoes && <p className="mt-3 text-xs text-muted-foreground">{d.condicoes}</p>}
           <p className="mt-3 rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">
-            Seus dados serão usados apenas para gerar a nota promissória deste empréstimo e ficam guardados com acesso restrito ao credor.
+            Seus dados serão e documentos são usados apenas para formalizar este empréstimo e ficam guardados com acesso restrito ao credor.
           </p>
         </Cartao>
 
@@ -207,44 +208,6 @@ function PaginaCliente() {
                 {campoInvalido(c.k) && <span className="mt-1 block text-[10px] text-destructive">{c.k === "cpf" ? "CPF inválido — confira os números." : c.k === "rg" ? "RG inválido — confira os números." : "Telefone inválido."}</span>}
               </label>
             ))}
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-              <Upload className="size-4" />
-              {ocupado === "anexo" ? (lendo ?? "Enviando…") : `Anexar foto do documento (RG/CNH)${d.anexos ? ` · ${d.anexos} enviado(s)` : " — opcional, ajuda a preencher"}`}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const arq = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!arq) return;
-                  acao("anexo", async () => {
-                    let lido: DadosDocumento | null = null;
-                    let erroLeitura = "";
-                    try {
-                      lido = await lerDocumento(arq, setLendo);
-                    } catch (err) {
-                      console.error(err);
-                      erroLeitura = err instanceof Error ? err.message : String(err);
-                      lido = null;
-                    } finally {
-                      setLendo(null);
-                    }
-                    setDoc(lido);
-                    const fd = new FormData();
-                    fd.append("token", token);
-                    fd.append("arquivo", arq);
-                    const r = await anexar({ data: fd });
-                    setD({ ...d, anexos: r.total });
-                    setMsg(
-                      lido?.pareceDocumento
-                        ? { tipo: "ok", texto: "Documento anexado." }
-                        : { tipo: "ok", texto: `Documento anexado, mas não conseguimos ler os dados da foto. Preencha os campos manualmente.${erroLeitura ? ` (motivo: ${erroLeitura.slice(0, 120)})` : ""}` },
-                    );
-                  });
-                }}
-              />
-            </label>
             {doc?.pareceDocumento && (
               <div className="space-y-2 rounded-lg bg-muted p-3 text-[11px]">
                 <p className="font-semibold">Lemos do documento:</p>
@@ -262,7 +225,60 @@ function PaginaCliente() {
         </Cartao>
 
         <Cartao>
-          <h2 className="mb-2 text-sm font-bold">2. Gerar e conferir a promissória</h2>
+          <h2 className="mb-1 text-sm font-bold">2. Seus documentos</h2>
+          <p className="mb-3 text-[11px] text-muted-foreground">Tire uma foto nítida ou envie o PDF (até 15 MB cada). Só o credor tem acesso.</p>
+          <div className="space-y-2">
+            {(Object.keys(TIPOS_ANEXO) as TipoAnexo[]).map((t) => {
+              const qtd = d.anexos.filter((x) => x === t).length;
+              const obrig = t === "rg" || t === "endereco";
+              return (
+                <label key={t} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-xs ${qtd ? "border-success/40 bg-success/5" : "border-dashed border-border"} ${ocupado ? "pointer-events-none opacity-60" : ""}`}>
+                  {ocupado === `anexo-${t}` ? <Loader2 className="size-4 shrink-0 animate-spin" /> : qtd ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <Upload className="size-4 shrink-0 text-muted-foreground" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{TIPOS_ANEXO[t]}{obrig ? " *" : ""}</span>
+                    <span className="block text-[10px] text-muted-foreground">
+                      {ocupado === `anexo-${t}` ? (lendo ?? "Enviando…") : qtd ? `${qtd} enviado(s) · toque para enviar outro (ex.: verso)` : obrig ? "Obrigatório · toque para anexar" : "Opcional · toque para anexar"}
+                    </span>
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const arq = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!arq) return;
+                      acao(`anexo-${t}`, async () => {
+                        let lido: DadosDocumento | null = null;
+                        if (t === "rg") {
+                          try {
+                            lido = await lerDocumento(arq, setLendo);
+                          } catch (err) {
+                            console.error(err);
+                          } finally {
+                            setLendo(null);
+                          }
+                          setDoc(lido);
+                        }
+                        const fd = new FormData();
+                        fd.append("token", token);
+                        fd.append("tipo", t);
+                        fd.append("arquivo", arq);
+                        const r = await anexar({ data: fd });
+                        setD({ ...d, anexos: r.anexos });
+                        setMsg({ tipo: "ok", texto: `${TIPOS_ANEXO[t]} anexado.` });
+                      });
+                    }}
+                  />
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[10px] text-muted-foreground">* obrigatório para concluir</p>
+        </Cartao>
+
+        <Cartao>
+          <h2 className="mb-2 text-sm font-bold">3. Gerar e conferir a promissória</h2>
           {erroForm && <p className="mb-2 text-[11px] text-muted-foreground">Falta: {erroForm}</p>}
           <button
             disabled={!!erroForm || !!ocupado}
@@ -287,45 +303,28 @@ function PaginaCliente() {
 
         {d.pdfUrl && (
           <Cartao>
-            <h2 className="mb-2 text-sm font-bold">3. Assinar pelo GOV.BR</h2>
-            <ol className="mb-3 list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
-              <li>Baixe o PDF acima e confira tudo.</li>
-              <li>
-                Abra o{" "}
-                <a className="font-semibold text-primary underline" href="https://assinador.iti.br" target="_blank" rel="noreferrer">
-                  Assinador GOV.BR
-                </a>{" "}
-                e entre com sua conta gov.br (nível prata ou ouro).
-              </li>
-              <li>Envie o PDF, posicione a assinatura no campo "Emitente (devedor)" e assine.</li>
-              <li>Baixe o arquivo assinado e envie abaixo.</li>
-            </ol>
+            <h2 className="mb-2 text-sm font-bold">4. Confirmar e enviar</h2>
+            {faltaAnexo.length > 0 && (
+              <p className="mb-2 rounded-lg bg-warning/10 p-2 text-[11px] text-warning">Falta anexar: {faltaAnexo.map((t) => TIPOS_ANEXO[t]).join(" e ")}.</p>
+            )}
             <label className="mb-3 flex items-start gap-2 text-xs">
               <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-0.5" />
-              Li a promissória, confirmo que meus dados estão corretos e aceito as condições.
+              Li a promissória, confirmo que meus dados e documentos são verdadeiros e aceito as condições.
             </label>
-            <label className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-success text-sm font-semibold text-success-foreground ${!aceite || ocupado ? "pointer-events-none opacity-50" : ""}`}>
-              {ocupado === "assinado" ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              Enviar PDF assinado
-              <input
-                type="file"
-                accept="application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const arq = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!arq) return;
-                  acao("assinado", async () => {
-                    const fd = new FormData();
-                    fd.append("token", token);
-                    fd.append("arquivo", arq);
-                    fd.append("aceite", "sim");
-                    await enviarAssinado({ data: fd });
-                    await carregar();
-                  });
-                }}
-              />
-            </label>
+            <button
+              disabled={!aceite || !!ocupado || faltaAnexo.length > 0}
+              onClick={() =>
+                acao("aceite", async () => {
+                  await aceitar({ data: { token, aceite: true } });
+                  await carregar();
+                })
+              }
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-success text-sm font-semibold text-success-foreground disabled:opacity-50"
+            >
+              {ocupado === "aceite" ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+              Aceitar e enviar ao credor
+            </button>
+            <p className="mt-2 text-[10px] text-muted-foreground">Seu aceite fica registrado com data, hora e endereço de acesso.</p>
           </Cartao>
         )}
 

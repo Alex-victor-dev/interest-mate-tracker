@@ -33,7 +33,7 @@ export const Route = createFileRoute("/importar")({
       { title: "Importar documentos — Meu Controle de Empréstimos" },
       { name: "description", content: "Envie PDFs de reconhecimento de dívida e promissórias para conferência." },
       { property: "og:title", content: "Importar documentos — Meu Controle de Empréstimos" },
-      { property: "og:description", content: "Upload e conferência de documentos assinados pelo GOV.BR." },
+      { property: "og:description", content: "Upload e conferência de contratos e promissórias em PDF." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
