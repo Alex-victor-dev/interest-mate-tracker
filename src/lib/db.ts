@@ -19,6 +19,11 @@ const userId = async () => {
   return data.user.id;
 };
 
+export const editarDatasEmprestimo = async (id: string, data: string, dia: number) => {
+  const { error } = await supabase.rpc("editar_datas_emprestimo", { _emprestimo: id, _data: data, _dia: dia });
+  if (error) throw error;
+};
+
 export const listarClientes = async (): Promise<Cliente[]> => {
   const { data, error } = await supabase
     .from("clientes")

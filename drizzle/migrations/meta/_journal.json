@@ -232,6 +232,13 @@
       "when": 1797853690079,
       "tag": "0032_desconto_antecipacao_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798627878922,
+      "tag": "0033_editar_datas_emprestimo",
+      "breakpoints": true
     }
   ]
 }

@@ -1255,6 +1255,10 @@ export type Database = {
         }
         Returns: string
       }
+      editar_datas_emprestimo: {
+        Args: { _data: string; _dia: number; _emprestimo: string }
+        Returns: undefined
+      }
       efetivar_formalizacao: { Args: { _id: string }; Returns: string }
       estornar_pagamento: {
         Args: { _motivo: string; _pagamento_id: string }

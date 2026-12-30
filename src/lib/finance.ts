@@ -131,10 +131,7 @@ export const jurosMensal = (e: Pick<Emprestimo, "valor_principal" | "taxa_juros_
 
 /** Primeiro mês de referência com cobrança de juros. */
 export const primeiroMes = (e: Pick<Emprestimo, "data_emprestimo" | "dia_vencimento">) => {
-  const base = mesRef(e.data_emprestimo);
-  const diaEmprestimo = Number(e.data_emprestimo.slice(8, 10));
-  // O primeiro juros vence no mês seguinte quando o dia de vencimento já chegou (ou é o próprio dia do empréstimo).
-  return e.dia_vencimento > diaEmprestimo ? base : somaMeses(base, 1);
+  return somaMeses(mesRef(e.data_emprestimo), 1);
 };
 
 /** Status derivado da cobrança com base na data atual. */
@@ -166,12 +163,13 @@ export const rotuloStatus: Record<Cobranca["status"], string> = {
  * avança para o vencimento seguinte, para que exista sempre uma cobrança em aberto.
  */
 export const mesLimiteCobranca = (
-  e: Pick<Emprestimo, "dia_vencimento">,
+  e: Pick<Emprestimo, "dia_vencimento" | "data_emprestimo">,
   cobrancasDoEmprestimo: Cobranca[] = [],
   hoje = hojeISO(),
 ) => {
   const mes = mesRef(hoje);
   let limite = vencimentoDoMes(mes, e.dia_vencimento) < hoje ? somaMeses(mes, 1) : mes;
+  if (limite < primeiroMes(e)) limite = primeiroMes(e);
   const paga = (m: string) =>
     cobrancasDoEmprestimo.some((c) => c.mes_referencia === m && !!c.data_pagamento);
   for (let i = 0; i < 12 && paga(limite); i++) limite = somaMeses(limite, 1);

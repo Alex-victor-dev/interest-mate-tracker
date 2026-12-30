@@ -69,11 +69,22 @@ describe("cobranças mensais de juros", () => {
     expect(mesesDevidos(e, limite)).toEqual(["2026-12-01"]);
   });
 
-  it("registra a cobrança do mês quando o vencimento ainda vai chegar", () => {
+  it("não cobra no mês da liberação mesmo com vencimento ainda por chegar", () => {
     const e = emprestimo({ data_emprestimo: "2026-11-09", dia_vencimento: 20 });
     const limite = mesLimiteCobranca(e, [], "2026-11-10");
-    expect(limite).toBe("2026-11-01");
-    expect(mesesDevidos(e, limite)).toEqual(["2026-11-01"]);
+    expect(limite).toBe("2026-12-01");
+    expect(mesesDevidos(e, limite)).toEqual(["2026-12-01"]);
+  });
+
+  it("Erivelto: liberação 21/12 e dia 27 gera somente 27/01", () => {
+    const e = emprestimo({ data_emprestimo: "2026-12-21", dia_vencimento: 27 });
+    expect(mesesDevidos(e, mesLimiteCobranca(e, [], "2026-12-30"))).toEqual(["2027-01-01"]);
+    expect(vencimentoDoMes(primeiroMes(e), 27)).toBe("2027-01-27");
+  });
+
+  it("dia 31 respeita fevereiro curto no mês seguinte", () => {
+    const e = emprestimo({ data_emprestimo: "2027-01-01", dia_vencimento: 31 });
+    expect(vencimentoDoMes(primeiroMes(e), 31)).toBe("2027-02-28");
   });
 
   it("ao pagar o juros do mês, já deixa a cobrança do mês seguinte em aberto", () => {

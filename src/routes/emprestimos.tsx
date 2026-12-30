@@ -8,10 +8,10 @@ import { Modal } from "@/components/Modal";
 import { PagamentoDialog } from "@/components/PagamentoDialog";
 import { useProtegido } from "@/hooks/useAuth";
 import { useAmortizacoes, useClientes, useCobrancas, useEmprestimos, useInvalidarTudo, useSincronizacao } from "@/hooks/useDados";
-import { atualizarJurosDiario, definirAmortizacao, definirModoAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, desfazerPagamento, type Socio } from "@/lib/db";
-import { useQuery } from "@tanstack/react-query";
+import { editarDatasEmprestimo, atualizarJurosDiario, definirAmortizacao, definirModoAmortizacao, definirMinimoAmortizacao, definirSocioEmprestimo, listarHistoricoAmortizacao, listarSocios, quitarEmprestimo, desfazerPagamento, type Socio } from "@/lib/db";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { jurosDoPeriodo, rotuloBaseJuros, saldoDevedor, type Amortizacao } from "@/lib/baseJuros";
-import { blocosDeAtraso, brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, textoAtraso, valorComAtraso, statusCobranca, minutosParaDesfazer, type Cobranca, type Emprestimo } from "@/lib/finance";
+import { blocosDeAtraso, brl, dataBR, divisaoJuros, diasDeAtraso, hojeISO, mesAtual, mesRef, somaMeses, textoAtraso, valorComAtraso, statusCobranca, minutosParaDesfazer, primeiroMes, vencimentoDoMes, type Cobranca, type Emprestimo } from "@/lib/finance";
 
 export const Route = createFileRoute("/emprestimos")({
   head: () => ({
@@ -42,6 +42,7 @@ function EmprestimosPage() {
   const [pagando, setPagando] = useState<{ cobranca: Cobranca; nome: string } | null>(null);
   const [quitando, setQuitando] = useState<Emprestimo | null>(null);
   const [diario, setDiario] = useState<Emprestimo | null>(null);
+  const [editandoDatas, setEditandoDatas] = useState<Emprestimo | null>(null);
   const [capital, setCapital] = useState<Emprestimo | null>(null);
   const ativo = !!session;
   useSincronizacao(ativo);
@@ -127,6 +128,11 @@ function EmprestimosPage() {
                 <div><p className="text-muted-foreground">Juros/mês</p><p className="font-semibold">{brl(jurosDoPeriodo(e, amort, somaMeses(mesAtual(), 1)))}</p></div>
                 <div><p className="text-muted-foreground">Juros recebidos</p><p className="font-semibold text-success">{brl(recebido)}</p></div>
               </div>
+              {e.status === "ativo" && (
+                <button onClick={() => setEditandoDatas(e)} className="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold">
+                  Editar data e vencimento
+                </button>
+              )}
               {e.status === "ativo" && proxima && (
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs">
                   <span>
@@ -267,6 +273,9 @@ function EmprestimosPage() {
         })}
       </div>
 
+      {editandoDatas && (
+        <DatasDialog emprestimo={editandoDatas} nomeCliente={nomeDe(editandoDatas.cliente_id)} onFechar={() => setEditandoDatas(null)} onSalvo={() => { setEditandoDatas(null); invalidar(); }} />
+      )}
       {pagando && (
         <PagamentoDialog
           cliente={(clientes.data ?? []).find((c) => c.id === (emprestimos.data ?? []).find((e) => e.id === pagando.cobranca.emprestimo_id)?.cliente_id)}
@@ -317,6 +326,27 @@ function EmprestimosPage() {
         />
       )}
     </AppShell>
+  );
+}
+
+function DatasDialog({ emprestimo, nomeCliente, onFechar, onSalvo }: { emprestimo: Emprestimo; nomeCliente: string; onFechar: () => void; onSalvo: () => void }) {
+  const [data, setData] = useState(emprestimo.data_emprestimo);
+  const [dia, setDia] = useState(String(emprestimo.dia_vencimento));
+  const numero = Number(dia);
+  const valido = /^\d{4}-\d{2}-\d{2}$/.test(data) && data >= "1900-01-01" && data <= hojeISO() && Number.isInteger(numero) && numero >= 1 && numero <= 31;
+  const salvar = useMutation({
+    mutationFn: () => editarDatasEmprestimo(emprestimo.id, data, numero),
+    onSuccess: () => { toast.success("Datas atualizadas. Cobranças em aberto reorganizadas."); onSalvo(); },
+    onError: (erro) => toast.error(erro instanceof Error ? erro.message : "Não foi possível editar as datas."),
+  });
+  return (
+    <Modal titulo={`Editar datas — ${nomeCliente}`} onFechar={onFechar}>
+      <p className="text-xs text-muted-foreground">A primeira cobrança vence no mês seguinte, no dia escolhido. Os valores e os documentos assinados não mudam. Edição bloqueada se houver pagamento, comprovante ou acordo.</p>
+      <label className="block"><span className="mb-1 block text-xs">Data do empréstimo</span><input type="date" min="1900-01-01" max={hojeISO()} value={data} onChange={(ev) => setData(ev.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" /></label>
+      <label className="block"><span className="mb-1 block text-xs">Dia mensal de vencimento</span><input type="number" min="1" max="31" value={dia} onChange={(ev) => setDia(ev.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" /></label>
+      {valido && <p className="rounded-lg bg-muted p-3 text-xs">Primeiro vencimento dos juros: <b>{dataBR(vencimentoDoMes(primeiroMes({ data_emprestimo: data, dia_vencimento: numero }), numero))}</b></p>}
+      <button disabled={!valido || salvar.isPending} onClick={() => salvar.mutate()} className="w-full rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60">{salvar.isPending ? "Salvando…" : "Salvar datas"}</button>
+    </Modal>
   );
 }
 

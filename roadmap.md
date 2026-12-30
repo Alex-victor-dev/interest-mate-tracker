@@ -15,3 +15,6 @@
 
 - [x] Antecipação: configuração por cliente, lembretes manuais e baixa com desconto separado
 - [x] Verificar regras de antecipação e telas sem gravar pagamentos reais
+
+- [x] Primeira cobrança sempre no mês seguinte; corrigir dezembro do Erivelto
+- [x] Edição protegida de data e dia de vencimento; 178 testes e tela verificados
